@@ -128,6 +128,7 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
 .out .pill{align-self:flex-start}
 .facts a{color:var(--amber2)}
 .foot{margin-top:110px;padding-top:26px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 28px;color:var(--dim);font-size:13px}
+.credit{margin-top:10px;font-size:11px;color:var(--dim);opacity:.8}
 .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,30px);opacity:0;z-index:30;padding:12px 20px;border-radius:999px;background:var(--ink);color:#0a1120;font-size:14px;font-weight:600;transition:all .7s var(--ease);pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
@@ -339,6 +340,7 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
     <div class="foot">
       <span>루틴엔진 ROUTINE ENGINE</span><span>사업자등록번호 464-09-03204</span><span>통신판매업신고 2026-울산남구-0725</span><span>kize456@gmail.com</span><span>울산광역시</span>
     </div>
+    <p class="credit">3D 모델: Diffuse Transmission Plant © 2024 Darmstadt Graphics Group GmbH (CC BY 4.0), Teacup·Glass Vase Flowers — Khronos glTF Sample Assets</p>
   </div>
 </section>
 </main>
@@ -387,6 +389,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const canvas = document.getElementById('stage');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -559,6 +564,7 @@ if (renderer) {
   const liquid = new THREE.Mesh(new THREE.CircleGeometry(.0372, 40), M.coffee); liquid.rotation.x = -Math.PI / 2; liquid.position.y = .078; mug.add(liquid);
   const handle = new THREE.Mesh(new THREE.TorusGeometry(.024, .0065, 14, 30, Math.PI), M.ceramic); handle.rotation.z = -Math.PI / 2; handle.position.set(.04, .047, 0); handle.castShadow = true; mug.add(handle);
   mug.rotation.y = -.7; scene.add(mug);
+  const steamAt = new THREE.Vector3(.36, .09, -.14);
 
   // notebook + pen
   const nb = new THREE.Group(); nb.position.set(.3, 0, .42); nb.rotation.y = .22;
@@ -648,7 +654,35 @@ if (renderer) {
   scene.add(plant);
   // small plant on the window sill
   const pot2 = cyl(.045, .036, .08, M.pot); pot2.position.set(-1.6, .36, -.72); scene.add(pot2);
-  for (let i = 0; i < 7; i++) { const h = .1 + (i % 3) * .03, bl = new THREE.Mesh(leafGeo(.03, h), M.leaf); bl.position.set(-1.6 + Math.cos(i * 2.4) * .01, .4, -.72 + Math.sin(i * 2.4) * .01); bl.rotation.set(Math.sin(i * 2.4) * .3, i * 2.4, Math.cos(i * 2.4) * .3); scene.add(bl); }
+  const sillLeaves = [];
+  for (let i = 0; i < 7; i++) { const h = .1 + (i % 3) * .03, bl = new THREE.Mesh(leafGeo(.03, h), M.leaf); sillLeaves.push(bl); bl.position.set(-1.6 + Math.cos(i * 2.4) * .01, .4, -.72 + Math.sin(i * 2.4) * .01); bl.rotation.set(Math.sin(i * 2.4) * .3, i * 2.4, Math.cos(i * 2.4) * .3); scene.add(bl); }
+
+  // ---------- real 3D models (Khronos glTF Sample Assets) ----------
+  const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder);
+  const place = (name, fn) => gltf.loadAsync('assets/models/' + name + '.glb').then(g => {
+    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 1.4; } });
+    fn(g.scene);
+  }).catch(() => { });
+  place('DiffuseTransmissionPlant', m => { // desk corner plant replaces the simple snake plant
+    m.scale.setScalar(.52); m.position.set(1.42, 0, -.5); m.rotation.y = -.6; scene.add(m); plant.visible = false;
+    const m2 = m.clone(); m2.scale.setScalar(.2); m2.position.set(-1.62, .335, -.72); m2.rotation.y = 1.2; scene.add(m2); pot2.visible = false; sillLeaves.forEach(b => b.visible = false);
+  });
+  place('DiffuseTransmissionTeacup', m => { m.scale.setScalar(.62); m.position.set(.36, 0, -.14); m.rotation.y = .6; scene.add(m); mug.visible = false; steamAt.set(.36, .05, -.14); });
+  place('GlassVaseFlowers', m => { m.scale.setScalar(.8); m.position.set(1.16, .6725, -.68); scene.add(m); vase.visible = false; });
+
+  // desk mat, pen cup, sticky note
+  const matMat = new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: .95 });
+  const deskMat = box(.82, .004, .36, .006, matMat); deskMat.position.set(.05, .002, .15); deskMat.castShadow = false; scene.add(deskMat);
+  const penCup = cyl(.03, .028, .095, new THREE.MeshPhysicalMaterial({ color: 0x2a3140, metalness: .6, roughness: .35 })); penCup.position.set(-.38, .0475, -.3); scene.add(penCup);
+  [[0xe9e4da, .01, .02], [0x2b2b2b, -.01, -.008], [0xd8662a, .012, -.012]].forEach(([c, X, Z], i) => { const pn = cyl(.004, .004, .15, new THREE.MeshStandardMaterial({ color: c, roughness: .5 }), 10); pn.position.set(-.38 + X, .11, -.3 + Z); pn.rotation.set(Z * 9, 0, X * 12 - .05); scene.add(pn); });
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(.06, .06), new THREE.MeshStandardMaterial({ color: 0xffe27a, roughness: .9 })); note.position.set(-.37, .2, -.386); note.rotation.z = .08; scene.add(note);
+
+  // steam from the cup
+  const steamTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const fxScene = new THREE.Scene(); // drawn after AO so the soft sprites are not shaded as solids
+  const steam = []; for (let i = 0; i < 9; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, depthWrite: false, opacity: 0 })); sp.userData.t = i / 9; fxScene.add(sp); steam.push(sp); }
+  // plane blinking across the night sky
+  const plane = new THREE.Mesh(new THREE.SphereGeometry(.004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4d4d })); plane.material.color.multiplyScalar(3); scene.add(plane);
 
   // ---------- lights ----------
   const hemi = new THREE.HemisphereLight(0x8fb2ff, 0x1a2234, .5); scene.add(hemi);
@@ -705,6 +739,14 @@ if (renderer) {
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .2, .5, .96);
+    if (!small()) {
+      const ao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+      ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = 1;
+      ao.updateGtaoMaterial({ radius: .09, distanceExponent: 1.6, thickness: 1.2, scale: 1.1, samples: 16, distanceFallOff: 1 });
+      ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+      composer.insertPass ? composer.insertPass(ao, 1) : composer.addPass(ao);
+    }
+    const fx = new RenderPass(fxScene, camera); fx.clear = false; fx.clearDepth = true; composer.addPass(fx);
     composer.addPass(bloom); composer.addPass(new OutputPass());
   }
   function resize() {
@@ -785,6 +827,12 @@ if (renderer) {
       pageTex.offset.y = span * (1 - d);
     }
 
+    for (const sp of steam) {
+      sp.userData.t = (sp.userData.t + dt * .16) % 1; const q = sp.userData.t;
+      sp.position.set(steamAt.x + Math.sin(t * 1.3 + q * 7) * .012 * q, steamAt.y + q * .16, steamAt.z + Math.cos(t + q * 5) * .006);
+      sp.scale.setScalar(.02 + q * .05); sp.material.opacity = Math.sin(q * Math.PI) * .22 * (1 - dayK * .6);
+    }
+    const pq = (t % 40) / 40; plane.position.set(-1.95 + pq * 1.5, 1.42 + Math.sin(pq * 3) * .03, -.77); plane.visible = (t * 1.3 % 1) < .18 && dayK < .5;
     composer.render();
     if (!shown) { shown = true; canvas.classList.add('on'); }
     requestAnimationFrame(frame);
