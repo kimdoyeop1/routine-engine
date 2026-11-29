@@ -354,7 +354,7 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
   <div class="copy">
     <span class="eyebrow mono rv">03 · Video &amp; 3D</span>
     <h2 class="rv d1">제품과 현장을<br><em>움직이는 화면</em>으로</h2>
-    <figure class="shot  rv d2"><video src="assets/factory.mp4" poster="assets/factory.jpg" muted loop playsinline autoplay preload="metadata" aria-label="조선 블록 공정 3D 재생 화면"></video></figure>
+    <figure class="shot  rv d2"><video data-src="assets/factory.mp4" poster="assets/factory.jpg" muted loop playsinline preload="none" aria-label="조선 블록 공정 3D 재생 화면"></video></figure>
     <p class="lead rv d2">30~60초 홍보 영상을 기획, 자막, 배경음악까지 포함해 만듭니다. 브라우저에서 바로 돌아가는 3D 화면도 제작합니다.</p>
     <div class="facts rv d3">
       <div><span>홍보·소개 영상</span><strong>30만원부터</strong></div>
@@ -460,8 +460,11 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
 </main>
 <div class="toast" id="toast"></div>
 
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.164.1/build/three.module.js","three/addons/":"https://unpkg.com/three@0.164.1/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.164.1/build/three.module.min.js","three/addons/":"https://unpkg.com/three@0.164.1/examples/jsm/"}}</script>
 <script>
+// videos in the page load only when they come on screen (hidden ones never load)
+const vo=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){if(!v.src)v.src=v.dataset.src;v.play().catch(()=>{})}else if(v.src)v.pause()}),{rootMargin:'200px'});
+document.querySelectorAll('video[data-src]').forEach(v=>vo.observe(v));
 // reveal + nav + copy (works without WebGL)
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 document.querySelectorAll('.rv').forEach(el=>io.observe(el));
@@ -499,11 +502,6 @@ document.getElementById('copy').addEventListener('click',async function(){
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -522,6 +520,8 @@ if (renderer) {
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; let shadowFrames = 6; // shadows are static: recompute only after changes
+  renderer.autoClear = false;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b1220);
@@ -560,7 +560,7 @@ if (renderer) {
 
   // ---------- materials ----------
   const M = {
-    wood: new THREE.MeshPhysicalMaterial({ map: woodTexture(), color: 0xb9b4b0, roughness: .48, clearcoat: .35, clearcoatRoughness: .4 }),
+    wood: new THREE.MeshStandardMaterial({ map: woodTexture(), color: 0xb9b4b0, roughness: .42 }),
     wall: new THREE.MeshStandardMaterial({ color: 0x3a4658, roughness: .9, roughnessMap: noiseTexture(220, 40) }),
     dark: new THREE.MeshPhysicalMaterial({ color: 0x15161a, metalness: .85, roughness: .38 }),
     alu: new THREE.MeshPhysicalMaterial({ color: 0xb4b7bd, metalness: 1, roughness: .32 }),
@@ -590,8 +590,7 @@ if (renderer) {
   function screen(w, h, map, glow) {
     const mat = new THREE.MeshBasicMaterial({ map, toneMapped: false });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    const light = new THREE.PointLight(glow, .14, 1.4, 2); light.position.z = .25; m.add(light);
-    m.userData = { mat, light, level: 1 }; screens.push(m); return m;
+    m.userData = { mat, level: 1 }; screens.push(m); return m;
   }
   const box = (w, h, d, r, mat) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, r), mat); m.castShadow = m.receiveShadow = true; return m; };
   const cyl = (rt, rb, h, mat, seg = 40) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.castShadow = m.receiveShadow = true; return m; };
@@ -646,11 +645,11 @@ if (renderer) {
   const sTab = screen(.29, .195, twin, 0xdfe6ff); sTab.position.set(0, .1075, .0045); tabPivot.add(sTab);
   // real factory 3D playback on the tablet
   const vid = document.createElement('video');
-  Object.assign(vid, { src: 'assets/factory.mp4', muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto' });
+  Object.assign(vid, { muted: true, loop: true, playsInline: true, preload: 'none' }); // the 4MB video loads only when the camera nears the tablet
   vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
   const vtex = new THREE.VideoTexture(vid); vtex.colorSpace = THREE.SRGBColorSpace; crop(vtex);
   vid.addEventListener('playing', () => { sTab.userData.mat.map = vtex; sTab.userData.mat.needsUpdate = true; }, { once: true });
-  const tryPlay = () => vid.play().catch(() => { });
+  const tryPlay = () => { if (!vid.src) vid.src = 'assets/factory.mp4'; vid.play().catch(() => { }); };
   // the tablet video stays still on the first screen and plays only around the 영상·3D section
   const tabStand = box(.12, .1, .006, .002, M.alu); tabStand.position.set(0, .05, -.045); tabStand.rotation.x = .75;
   tab.add(tabPivot, tabStand); scene.add(tab); tag(tab, 'video');
@@ -744,7 +743,6 @@ if (renderer) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(.62, .182), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
     sign.material.color.setScalar(1.25); sign.position.set(1.02, .47, -.742); scene.add(sign);
-    const glow = new THREE.PointLight(0x7fa8ff, .35, .9, 2); glow.position.set(1.02, .47, -.6); scene.add(glow);
   })();
   const shelf = box(.9, .025, .18, .006, M.white); shelf.position.set(.92, .66, -.68); scene.add(shelf);
   const bookCols = [0x2f4b6e, 0xd9cbb3, 0xc56b3d, 0x7b8b6f, 0xece7dd, 0x3d3a37];
@@ -775,10 +773,13 @@ if (renderer) {
 
   // ---------- real 3D models (Khronos glTF Sample Assets) ----------
   const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder);
-  const place = (name, fn) => gltf.loadAsync('assets/models/' + name + '.glb').then(g => {
-    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 1.4; } });
-    fn(g.scene);
-  }).catch(() => { });
+  const firstFrame = new Promise(r => { window.__firstFrame = r; });
+  const place = (name, fn) => firstFrame.then(() => new Promise(r => setTimeout(r, 400))).then(() => gltf.loadAsync('assets/models/' + name + '.glb').then(g => {
+    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const m = o.material; if (m) { m.envMapIntensity = 1.4;
+      // glass "transmission" forces an extra full render of the scene every frame; fake it with plain transparency
+      if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, .35); m.depthWrite = false; o.castShadow = false; } } } });
+    fn(g.scene); shadowFrames = 3;
+  })).catch(() => { });
   place('DiffuseTransmissionPlant', m => { // desk corner plant replaces the simple snake plant
     m.scale.setScalar(.52); m.position.set(1.42, 0, -.5); m.rotation.y = -.6; scene.add(m); plant.visible = false;
     const m2 = m.clone(); m2.scale.setScalar(.2); m2.position.set(-1.62, .335, -.72); m2.rotation.y = 1.2; scene.add(m2); pot2.visible = false; sillLeaves.forEach(b => b.visible = false);
@@ -840,7 +841,6 @@ if (renderer) {
   const front = new THREE.DirectionalLight(0x6f8fd8, .5); front.position.set(1.4, 1.8, 2.6); scene.add(front);
   const spot = new THREE.SpotLight(0xffe4c4, 2.4, 2.4, 1.05, 1, 1.4);
   spot.position.set(-.61, .45, -.42); spot.target.position.set(-.55, 0, -.05); scene.add(spot, spot.target);
-  const warmFill = new THREE.PointLight(0xffd2a0, .18, 1.2, 2); warmFill.position.set(-.8, .5, -.55); scene.add(warmFill);
 
   // ---------- camera path ----------
   // p: position, t: look target, s: horizontal view shift (subject moves right when > 0), f: focused screen
@@ -875,29 +875,12 @@ if (renderer) {
     focus = null; camPos = i + u;
   }
 
-  // ---------- post ----------
-  let composer, bloom;
-  function buildComposer() {
-    const pr = renderer.getPixelRatio();
-    const rt = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType, samples: small() ? 0 : 4 });
-    composer = new EffectComposer(renderer, rt);
-    composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .2, .5, .96);
-    if (!small()) {
-      const ao = new GTAOPass(scene, camera, innerWidth, innerHeight);
-      ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = 1;
-      ao.updateGtaoMaterial({ radius: .09, distanceExponent: 1.6, thickness: 1.2, scale: 1.1, samples: 16, distanceFallOff: 1 });
-      ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
-      composer.insertPass ? composer.insertPass(ao, 1) : composer.addPass(ao);
-    }
-    const fx = new RenderPass(fxScene, camera); fx.clear = false; fx.clearDepth = true; composer.addPass(fx);
-    composer.addPass(bloom); composer.addPass(new OutputPass());
-  }
+  // ---------- quality ----------
+  let dprCap = small() ? 1.25 : 1.5;
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, small() ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, dprCap));
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 50 : 32; camera.updateProjectionMatrix();
-    buildComposer();
   }
   addEventListener('resize', resize); resize();
 
@@ -933,8 +916,13 @@ if (renderer) {
   // ---------- loop ----------
   const clock = new THREE.Clock(); const look = new THREE.Vector3(); let shown = false, running = true;
   document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { clock.getDelta(); requestAnimationFrame(frame); } });
-  function frame() {
+  let ema = 16, prevT = 0, slowT = 0, lastScroll = 0, lastDraw = 0;
+  addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
+  addEventListener('pointermove', () => { lastScroll = performance.now(); }, { passive: true });
+  function frame(now = performance.now()) {
     if (!running) return;
+    if (now - lastScroll > 1200 && now - lastDraw < 31) { requestAnimationFrame(frame); return; }
+    lastDraw = now;
     if (window.__officeHold && shown) { if (!vid.paused) vid.pause(); clock.getDelta(); setTimeout(() => requestAnimationFrame(frame), 200); return; }
     if (small() && shown && scrollY > innerHeight * 1.05) { if (!vid.paused) vid.pause(); clock.getDelta(); setTimeout(() => requestAnimationFrame(frame), 250); return; }
     const wantVid = !small() && camPos > 2.4 && camPos < 4.6;
@@ -960,16 +948,16 @@ if (renderer) {
     scene.background.lerpColors(N.bg, D.bg, dayK); scene.fog.color.copy(scene.background);
     M.wall.color.lerpColors(N.wall, D.wall, dayK);
     paneDay.material.opacity = dayK;
-    winSun.intensity = 3.6 * dayK; winSun.visible = dayK > .01; shaft.material.uniforms.k.value = dayK; shaft.visible = dust.visible = dayK > .01;
+    winSun.intensity = 3.6 * dayK; if (winSun.visible !== dayK > .01) { winSun.visible = dayK > .01; shadowFrames = 2; } shaft.material.uniforms.k.value = dayK; shaft.visible = dust.visible = dayK > .01;
     if (dust.visible) { const a = dust.geometry.attributes.position; dust.userData.seeds.forEach(([u, v, w], i) => {
       const q = (w + t * .012 * (.5 + u)) % 1, X = -1.9 + u * 1.4 + Math.sin(t * .3 + i) * .02, Y = .36 + v * 1.2;
       const o = new THREE.Vector3(X, Y, -.77).addScaledVector(winDir, q * (-Y / winDir.y)); a.setXYZ(i, o.x, o.y, o.z); }); a.needsUpdate = true;
       dust.material.opacity = .35 * dayK; }
-    spot.intensity = 2.4 * lampK; warmFill.intensity = .18 * lampK; bulbMat.color.setRGB(.25 + 2.2 * lampK, .23 + 1.9 * lampK, .2 + 1.5 * lampK);
+    spot.intensity = 2.4 * lampK; bulbMat.color.setRGB(.25 + 2.2 * lampK, .23 + 1.9 * lampK, .2 + 1.5 * lampK);
     renderer.toneMappingExposure = cur.e * (N.ex + (D.ex - N.ex) * dayK);
 
     for (const s of screens) {
-      s.userData.mat.color.setScalar(.93); s.userData.light.intensity = .12;
+      s.userData.mat.color.setScalar(.93);
     }
     if (pageTex) { // hold at top 4s, scroll down 2.6s, hold 4s, scroll back up
       const cyc = t % 13.2, span = 1 - pageTex.repeat.y;
@@ -983,8 +971,12 @@ if (renderer) {
       sp.scale.setScalar(.02 + q * .05); sp.material.opacity = Math.sin(q * Math.PI) * .22 * (1 - dayK * .6);
     }
     const pq = (t % 40) / 40; plane.position.set(-1.95 + pq * 1.5, 1.42 + Math.sin(pq * 3) * .03, -.77); plane.visible = (t * 1.3 % 1) < .18 && dayK < .5;
-    composer.render();
-    if (!shown) { shown = true; canvas.classList.add('on'); }
+    if (shadowFrames > 0) { renderer.shadowMap.needsUpdate = true; shadowFrames--; }
+    renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(fxScene, camera);
+    // adaptive resolution on slow GPUs
+    ema = ema * .93 + Math.min(now - (prevT || now), 80) * .07; prevT = now;
+    if (ema > 26 && dprCap > 1) { slowT += dt; if (slowT > 1.5) { slowT = 0; ema = 16; dprCap = Math.max(1, dprCap - .25); resize(); } } else slowT = 0;
+    if (!shown) { shown = true; canvas.classList.add('on'); window.__firstFrame && window.__firstFrame(); }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -1002,7 +994,10 @@ if (root) {
   // the office scene behind this section pauses while the section fully covers the screen
   const hold = () => { const r = sec.getBoundingClientRect(); window.__officeHold = r.top < innerHeight * .3 && r.bottom > innerHeight * .7; };
   addEventListener('scroll', hold, { passive: true }); hold();
-  try { boot(); } catch (e) { console.warn('ops', e); root.classList.add('nogl'); }
+  // build the 3D plant only when the section gets near, so the page itself opens fast
+  const io = new IntersectionObserver(es => { if (!es[0].isIntersecting) return; io.disconnect();
+    try { boot(); } catch (e) { console.warn('ops', e); root.classList.add('nogl'); } }, { rootMargin: '900px 0px' });
+  io.observe(root);
 }
 
 function boot() {
