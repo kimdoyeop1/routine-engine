@@ -569,7 +569,9 @@ window.__T=()=>{const ss=document.querySelectorAll('section[data-cam]'),c=innerH
     const v=it.vid;if(v){ // 04 완성: the real footage takes over from the finished still and plays from its first frame
       if(b>2.5&&!v.src)v.src=v.dataset.src+(v.canPlayType('video/mp4; codecs="avc1.640028"')?'.mp4':'.webm');
       sc.style.setProperty('--v',cl((b-3)*5));
-      if(b>3.02){if(v.paused)v.play().catch(()=>{})}else if(!v.paused||v.currentTime>0){v.pause();if(b<2.9&&v.readyState)v.currentTime=0}
+      // phones: the TWIN PRO footage waits until the finger stops scrolling, so its motion never stacks on the scroll
+      const settled=!(narrow()&&it.id==='video')||performance.now()-lastScroll>380;
+      if(b>3.02&&settled){if(v.paused)v.play().catch(()=>{})}else if(b>3.02){if(!v.paused)v.pause()}else if(!v.paused||v.currentTime>0){v.pause();if(b<2.9&&v.readyState)v.currentTime=0}
     }
   }
   function game(it,b){ // 세계관 → 스토리 → 게임성 → 플레이
@@ -601,7 +603,8 @@ window.__T=()=>{const ss=document.querySelectorAll('section[data-cam]'),c=innerH
     }
     window.__fill=fill;window.__officeHold=hold;
   }
-  addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+  let lastScroll=0,idleT=0;
+  addEventListener('scroll',()=>{lastScroll=performance.now();clearTimeout(idleT);idleT=setTimeout(update,420);update()},{passive:true});addEventListener('resize',update);update();
 })();
 // reveal + nav + copy (works without WebGL)
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
