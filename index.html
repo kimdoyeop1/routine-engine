@@ -17,7 +17,8 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR",system-ui,sans-serif;font-weight:400;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden;word-break:keep-all}
+html{overflow-x:hidden;overflow-x:clip}
+body{overflow-x:clip;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR",system-ui,sans-serif;font-weight:400;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden;word-break:keep-all}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .nw{white-space:nowrap}
@@ -85,7 +86,7 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
 #reel,#process,#price,#contact{display:block;padding-top:160px;padding-bottom:160px}
 .wrap{max-width:1180px;margin:0 auto}
 .head{max-width:640px;margin-bottom:64px}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .shell{padding:7px;border-radius:30px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--line),0 30px 60px -36px rgba(0,0,0,.8)}
 .core{height:100%;border-radius:23px;background:var(--panel);box-shadow:inset 0 1px 0 rgba(255,255,255,.07);padding:28px}
 .steps .core b{display:block;color:var(--amber);margin-bottom:54px}
@@ -96,7 +97,7 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
 .player{max-width:1040px}
 .player video{display:block;width:100%;aspect-ratio:16/9;border-radius:23px;background:#111;object-fit:cover}
 /* price bento */
-.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
 .pc{grid-column:span 4;transition:transform .8s var(--ease)}
 .pc:hover{transform:translateY(-6px)}
 .pc.big{grid-column:span 6}
@@ -110,10 +111,10 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
 .note{color:var(--dim);font-size:13px;margin-top:22px}
 
 /* contact */
-.cgrid{display:grid;grid-template-columns:1fr 1.05fr;gap:clamp(30px,5vw,80px);align-items:start}
+.cgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(30px,5vw,80px);align-items:start}
 #f .core{display:flex;flex-direction:column;gap:16px;padding:30px}
 #f label{display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--mute)}
-#f input,#f select,#f textarea{font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.05);border:0;border-radius:14px;padding:13px 15px;box-shadow:inset 0 0 0 1px var(--line);outline:none;transition:box-shadow .5s var(--ease),background .5s var(--ease);resize:vertical}
+#f input,#f select,#f textarea{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.05);border:0;border-radius:14px;padding:13px 15px;box-shadow:inset 0 0 0 1px var(--line);outline:none;transition:box-shadow .5s var(--ease),background .5s var(--ease);resize:vertical}
 #f input:focus,#f select:focus,#f textarea:focus{box-shadow:inset 0 0 0 1.5px var(--amber);background:rgba(61,123,255,.08)}
 #f select option{background:#0d1526}
 #f ::placeholder{color:var(--dim)}
@@ -161,7 +162,7 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
   .pc .core,.pc.big .core{min-height:0;display:grid;grid-template-columns:1fr auto;align-items:end;column-gap:14px}
   .pc h3{font-size:17px;grid-column:1/-1;flex-wrap:wrap}.pc p{margin-top:6px;font-size:13.5px}
   .pc .won{padding-top:0;font-size:24px;white-space:nowrap}.pc .won span{font-size:12px;margin-left:3px}
-  .cgrid{grid-template-columns:1fr;gap:30px}#f .core{padding:22px}.send{align-self:stretch;justify-content:space-between}
+  .cgrid{grid-template-columns:minmax(0,1fr);gap:30px}.cgrid>*{min-width:0}.facts strong{white-space:normal;text-align:right}#f .core{padding:22px}.send{align-self:stretch;justify-content:space-between}
   .foot{margin-top:56px;flex-direction:column;gap:4px}
 }
 @media (prefers-reduced-motion:reduce){.rv{transition:none;opacity:1;transform:none}html{scroll-behavior:auto}.hint i{animation:none}}
@@ -322,7 +323,7 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
         </div>
       </div>
       <form id="f" class="shell rv d2" novalidate><div class="core">
-        <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0">
+        <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;clip-path:inset(50%)">
         <label>회사·가게 이름<input name="company" required autocomplete="organization" placeholder="예: 무거동 ○○카페"></label>
         <label>답장 받을 연락처 (메일 또는 번호)<input name="contact" required placeholder="예: name@example.com"></label>
         <label>필요한 작업
@@ -535,7 +536,7 @@ if (renderer) {
   const vtex = new THREE.VideoTexture(vid); vtex.colorSpace = THREE.SRGBColorSpace; crop(vtex);
   vid.addEventListener('playing', () => { sTab.userData.mat.map = vtex; sTab.userData.mat.needsUpdate = true; }, { once: true });
   const tryPlay = () => vid.play().catch(() => { });
-  if (!small()) tryPlay(); addEventListener('pointerdown', tryPlay, { once: true }); addEventListener('scroll', tryPlay, { once: true, passive: true });
+  // the tablet video stays still on the first screen and plays only around the 영상·3D section
   const tabStand = box(.12, .1, .006, .002, M.alu); tabStand.position.set(0, .05, -.045); tabStand.rotation.x = .75;
   tab.add(tabPivot, tabStand); scene.add(tab); tag(tab, 'video');
 
@@ -717,7 +718,7 @@ if (renderer) {
   const cur = { p: K[0].p.clone(), t: K[0].t.clone(), s: 0, e: 1 };
   const want = { p: new THREE.Vector3(), t: new THREE.Vector3(), s: 0, e: 1 };
   const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-  let focus = null;
+  let focus = null, camPos = 0;
   function path() {
     if (small()) { want.p.copy(K[0].p); want.t.copy(K[0].t); want.s = 0; want.e = K[0].e; focus = null; return; }
     const vc = scrollY + innerHeight / 2, n = Math.min(secs.length, K.length);
@@ -728,7 +729,7 @@ if (renderer) {
     const g = (i + u) / (K.length - 1);
     posCurve.getPoint(g, want.p); tgtCurve.getPoint(g, want.t);
     want.s = a.s + (b.s - a.s) * u; want.e = a.e + (b.e - a.e) * u;
-    focus = null;
+    focus = null; camPos = i + u;
   }
 
   // ---------- post ----------
@@ -793,7 +794,8 @@ if (renderer) {
   function frame() {
     if (!running) return;
     if (small() && shown && scrollY > innerHeight * 1.05) { if (!vid.paused) vid.pause(); clock.getDelta(); setTimeout(() => requestAnimationFrame(frame), 250); return; }
-    if (!small() && vid.paused && vid.readyState > 1) tryPlay();
+    const wantVid = !small() && camPos > 2.4 && camPos < 4.6;
+    if (wantVid && vid.paused) tryPlay(); else if (!wantVid && !vid.paused) vid.pause();
     const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime, k = reduce ? 1 : 1 - Math.exp(-dt * 2.4);
     path();
     cur.p.lerp(want.p, k); cur.t.lerp(want.t, k); cur.s += (want.s - cur.s) * k; cur.e += (want.e - cur.e) * k;
