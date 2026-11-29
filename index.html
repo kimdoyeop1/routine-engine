@@ -26,6 +26,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;opacity:0;transition:opacity 1.6s var(--ease)}
 #stage.on{opacity:1}
+#stage{overflow:hidden}
+.st-in{position:absolute;inset:-14px -22px;will-change:transform}
+.st-in video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+#ofD{opacity:0;transition:opacity 1.2s var(--ease)}#ofD.on{opacity:1}
+#tabv{inset:auto;left:0;top:0;width:290px;height:195px;transform-origin:0 0;opacity:0;transition:opacity .4s}
+@media (max-width:900px){.st-in{inset:0}}
 .fallback{position:fixed;inset:0;z-index:0;background:radial-gradient(90% 70% at 30% 20%,#1d3460 0%,#0d1628 55%,#0a1120 100%)}
 .grain{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
@@ -280,7 +286,11 @@ section.build{display:block;padding:0;height:520vh;min-height:0}
 </head>
 <body>
 <div class="fallback"></div>
-<canvas id="stage" aria-hidden="true"></canvas>
+<div id="stage" aria-hidden="true"><div class="st-in">
+  <video id="ofN" muted playsinline preload="auto"></video>
+  <video id="ofD" muted playsinline preload="auto"></video>
+  <video id="tabv" muted loop playsinline preload="none" data-src="assets/factory.mp4"></video>
+</div></div>
 <div class="vig"></div><div class="grain"></div>
 
 <nav class="nav">
@@ -490,6 +500,8 @@ section.build{display:block;padding:0;height:520vh;min-height:0}
 // videos in the page load only when they come on screen (hidden ones never load)
 const vo=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){if(!v.src)v.src=v.dataset.src;v.play().catch(()=>{})}else if(v.src)v.pause()}),{rootMargin:'200px'});
 document.querySelectorAll('video[data-src]').forEach(v=>vo.observe(v));
+// page timeline T = section index + how far the screen centre is into it (shared by the frame renderer and the video player)
+window.__T=()=>{const ss=document.querySelectorAll('section[data-cam]'),c=innerHeight/2;let T=0;for(let j=0;j<ss.length;j++){const r=ss[j].getBoundingClientRect();if(r.top<=c)T=j+Math.min(1,Math.max(0,(c-r.top)/r.height))}return T};
 // build sections: scroll drives 설계 → 뼈대 → 디자인 → 완성
 (()=>{
   const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, cl=x=>Math.min(1,Math.max(0,x)), narrow=()=>innerWidth<900;
@@ -555,497 +567,93 @@ document.getElementById('copy').addEventListener('click',async function(){
   t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2400);
 });
 </script>
-<script type="module">
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-
-const canvas = document.getElementById('stage');
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const small = () => innerWidth < 900;
-
-let renderer;
-try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-} catch (e) { /* no WebGL: the CSS fallback stays */ }
-
-if (renderer) {
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = false; let shadowFrames = 6; // shadows are static: recompute only after changes
-  renderer.autoClear = false;
-
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b1220);
-  scene.fog = new THREE.Fog(0x0b1220, 3.6, 8);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.22;
-
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 30);
-
-  // ---------- procedural textures ----------
-  function woodTexture() {
-    const c = document.createElement('canvas'); c.width = 2048; c.height = 1024;
-    const x = c.getContext('2d');
-    const g = x.createLinearGradient(0, 0, 0, 1024);
-    g.addColorStop(0, '#d2b48e'); g.addColorStop(.5, '#dcc19c'); g.addColorStop(1, '#cdad84');
-    x.fillStyle = g; x.fillRect(0, 0, 2048, 1024);
-    for (let i = 0; i < 900; i++) {
-      const y = Math.random() * 1024, a = Math.random() * .16 + .03, w = Math.random() * 2.2 + .3;
-      x.strokeStyle = Math.random() > .4 ? `rgba(130,88,48,${a * .8})` : `rgba(255,244,225,${a})`;
-      x.lineWidth = w; x.beginPath();
-      const amp = Math.random() * 7, f = Math.random() * .006 + .001, p = Math.random() * 9;
-      for (let X = 0; X <= 2048; X += 32) { const Y = y + Math.sin(X * f + p) * amp; X ? x.lineTo(X, Y) : x.moveTo(X, Y); }
-      x.stroke();
-    }
-    for (let k = 1; k < 4; k++) { x.fillStyle = 'rgba(120,82,45,.28)'; x.fillRect(0, k * 256 - 1, 2048, 2); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
-  }
-  function noiseTexture(base, amp) {
-    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-    const d = x.createImageData(256, 256);
-    for (let i = 0; i < d.data.length; i += 4) { const v = base + (Math.random() - .5) * amp; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
-    x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-  }
-
-  // ---------- materials ----------
-  const M = {
-    wood: new THREE.MeshStandardMaterial({ map: woodTexture(), color: 0xb9b4b0, roughness: .42 }),
-    wall: new THREE.MeshStandardMaterial({ color: 0x3a4658, roughness: .9, roughnessMap: noiseTexture(220, 40) }),
-    dark: new THREE.MeshPhysicalMaterial({ color: 0x15161a, metalness: .85, roughness: .38 }),
-    alu: new THREE.MeshPhysicalMaterial({ color: 0xb4b7bd, metalness: 1, roughness: .32 }),
-    black: new THREE.MeshStandardMaterial({ color: 0x08090b, roughness: .55, metalness: .2 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: .08, metalness: .6, clearcoat: 1 }),
-    key: new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: .45 }),
-    ceramic: new THREE.MeshPhysicalMaterial({ color: 0xe9e1d2, roughness: .28, clearcoat: .7, clearcoatRoughness: .2 }),
-    coffee: new THREE.MeshPhysicalMaterial({ color: 0x1d0f07, roughness: .08, clearcoat: 1 }),
-    brass: new THREE.MeshPhysicalMaterial({ color: 0xb8894a, metalness: 1, roughness: .28 }),
-    paper: new THREE.MeshStandardMaterial({ color: 0xe8e1d0, roughness: .9 }),
-    cover: new THREE.MeshStandardMaterial({ color: 0x7a2f16, roughness: .7 }),
-    leaf: new THREE.MeshPhysicalMaterial({ color: 0x3f7a45, roughness: .45, clearcoat: .3 }),
-    pot: new THREE.MeshPhysicalMaterial({ color: 0xf3f1ec, roughness: .35, clearcoat: .4 }),
-    white: new THREE.MeshStandardMaterial({ color: 0xfafaf8, roughness: .6 }),
-    oak: null,
-  };
-  M.wall.roughnessMap.repeat.set(.67, .8);
-
-  const loader = new THREE.TextureLoader();
-  const pending = [];
-  function tex(name) {
-    const t = loader.load('assets/' + name, () => { }, undefined, () => { });
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    pending.push(t); return t;
-  }
-  const screens = [];
-  function screen(w, h, map, glow) {
-    const mat = new THREE.MeshBasicMaterial({ map, toneMapped: false });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    m.userData = { mat, level: 1 }; screens.push(m); return m;
-  }
-  const box = (w, h, d, r, mat) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, r), mat); m.castShadow = m.receiveShadow = true; return m; };
-  const cyl = (rt, rb, h, mat, seg = 40) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.castShadow = m.receiveShadow = true; return m; };
-
-  // ---------- room ----------
-  const desk = box(3.4, .06, 3.2, .012, M.wood); desk.position.set(0, -.03, .8); desk.castShadow = false; scene.add(desk);
-  const wallShape = new THREE.Shape(); wallShape.moveTo(-4.5, -2.5); wallShape.lineTo(4.5, -2.5); wallShape.lineTo(4.5, 2.5); wallShape.lineTo(-4.5, 2.5); wallShape.lineTo(-4.5, -2.5);
-  const hole = new THREE.Path(); hole.moveTo(-1.95, -.845); hole.lineTo(-1.95, .405); hole.lineTo(-.45, .405); hole.lineTo(-.45, -.845); hole.lineTo(-1.95, -.845); wallShape.holes.push(hole);
-  const wall = new THREE.Mesh(new THREE.ShapeGeometry(wallShape), M.wall); wall.position.set(0, 1.2, -.78); wall.receiveShadow = true; wall.castShadow = true; scene.add(wall);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ color: 0x0b0a09, roughness: 1 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -.8; scene.add(floor); floor.material.color.set(0x141b28);
-
-  const clickable = [];
-  const tag = (g, id) => { g.traverse(o => { if (o.isMesh) { o.userData.go = id; clickable.push(o); } }); };
-
-  // monitor (website)
-  const mon = new THREE.Group(); mon.position.set(0, 0, -.4);
-  const monBody = box(.87, .41, .024, .008, M.dark); monBody.position.y = .37; mon.add(monBody);
-  const web1 = tex('web1.jpg');
-  const sMon = screen(.835, .3745, web1, 0x8fb4ff); sMon.position.set(0, .372, .0125); mon.add(sMon);
-  let pageTex = null;
-  // the same finished page the 홈페이지 build section ends with
-  loader.load('assets/web_c.jpg', t => {
-    pageTex = t; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const ry = (t.image.width / (.835 / .3745)) / t.image.height; t.repeat.set(1, ry); t.offset.set(0, 1 - ry);
-    sMon.userData.mat.map = pageTex; sMon.userData.mat.needsUpdate = true;
-  }, undefined, () => { });
-  const neck = box(.05, .2, .03, .006, M.dark); neck.position.set(0, .1, -.03); mon.add(neck);
-  const foot = box(.28, .012, .19, .005, M.dark); foot.position.set(0, .006, -.02); mon.add(foot);
-  scene.add(mon); tag(mon, 'web');
-
-  // laptop (dashboard)
-  const lap = new THREE.Group(); lap.position.set(.72, 0, .16); lap.rotation.y = -.5;
-  const lapBase = box(.36, .014, .245, .006, M.alu); lapBase.position.y = .007; lap.add(lapBase);
-  const lapKeys = new THREE.Mesh(new THREE.PlaneGeometry(.3, .11), M.black); lapKeys.rotation.x = -Math.PI / 2; lapKeys.position.set(0, .0145, -.035); lap.add(lapKeys);
-  const pad = new THREE.Mesh(new THREE.PlaneGeometry(.12, .07), new THREE.MeshStandardMaterial({ color: 0x9fa2a8, metalness: 1, roughness: .2 })); pad.rotation.x = -Math.PI / 2; pad.position.set(0, .0146, .07); lap.add(pad);
-  const lid = new THREE.Group(); lid.position.set(0, .014, -.12); lid.rotation.x = -.3;
-  const lidBody = box(.36, .235, .008, .004, M.alu); lidBody.position.y = .1175; lid.add(lidBody);
-  const lidGlass = new THREE.Mesh(new THREE.PlaneGeometry(.35, .225), M.glass); lidGlass.position.set(0, .1175, .0042); lid.add(lidGlass);
-  const sLap = screen(.336, .21, tex('dash2.jpg'), 0x9db7ff); sLap.position.set(0, .12, .0046); lid.add(sLap);
-  lap.add(lid); scene.add(lap); tag(lap, 'auto');
-
-  // tablet (3D / video)
-  const tab = new THREE.Group(); tab.position.set(-.74, 0, -.16); tab.rotation.y = .48;
-  const tabPivot = new THREE.Group(); tabPivot.rotation.x = -.36;
-  const tabBody = box(.31, .215, .008, .008, M.dark); tabBody.position.y = .1075; tabPivot.add(tabBody);
-  const twin = tex('factory.jpg');
-  const crop = t => { t.repeat.set(.76, 1); t.offset.set(.12, 0); };
-  crop(twin);
-  const sTab = screen(.29, .195, twin, 0xdfe6ff); sTab.position.set(0, .1075, .0045); tabPivot.add(sTab);
-  // real factory 3D playback on the tablet
-  const vid = document.createElement('video');
-  Object.assign(vid, { muted: true, loop: true, playsInline: true, preload: 'none' }); // the 4MB video loads only when the camera nears the tablet
-  vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
-  const vtex = new THREE.VideoTexture(vid); vtex.colorSpace = THREE.SRGBColorSpace; crop(vtex);
-  vid.addEventListener('playing', () => { sTab.userData.mat.map = vtex; sTab.userData.mat.needsUpdate = true; }, { once: true });
-  const tryPlay = () => { if (!vid.src) vid.src = 'assets/factory.mp4'; vid.play().catch(() => { }); };
-  // the tablet video stays still on the first screen and plays only around the 영상·3D section
-  const tabStand = box(.12, .1, .006, .002, M.alu); tabStand.position.set(0, .05, -.045); tabStand.rotation.x = .75;
-  tab.add(tabPivot, tabStand); scene.add(tab); tag(tab, 'video');
-
-  // phone (game)
-  const ph = new THREE.Group(); ph.position.set(-.42, 0, .3); ph.rotation.y = .32;
-  const phPivot = new THREE.Group(); phPivot.rotation.x = -.42;
-  const phBody = box(.078, .142, .009, .0042, M.dark); phBody.position.y = .071; phPivot.add(phBody);
-  const sPh = screen(.0725, .129, tex('app.jpg'), 0xffb37a); sPh.position.set(0, .071, .0047); phPivot.add(sPh);
-  const phStand = box(.06, .012, .07, .004, M.alu); phStand.position.set(0, .006, -.03);
-  const phBack = box(.05, .07, .006, .002, M.alu); phBack.position.set(0, .034, -.04); phBack.rotation.x = .5;
-  ph.add(phPivot, phStand, phBack); scene.add(ph); tag(ph, 'app');
-
-  // keyboard + mouse
-  const kb = new THREE.Group(); kb.position.set(-.02, 0, .1);
-  const kbBase = box(.37, .012, .125, .005, M.alu); kbBase.position.y = .006; kb.add(kbBase);
-  const keyGeo = new RoundedBoxGeometry(.0195, .007, .0195, 2, .002);
-  const keys = new THREE.InstancedMesh(keyGeo, M.key, 75); const mx = new THREE.Matrix4(); let n = 0;
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 15; c++) { mx.setPosition(-.161 + c * .023, .0155, -.046 + r * .023); keys.setMatrixAt(n++, mx); }
-  keys.castShadow = true; kb.add(keys); scene.add(kb);
-  const mouse = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), M.dark); mouse.scale.set(.03, .017, .052); mouse.position.set(.28, .012, .13); mouse.castShadow = true; scene.add(mouse);
-
-  // mug
-  const mug = new THREE.Group(); mug.position.set(.36, 0, -.14);
-  const pts = [[0, 0], [.036, 0], [.04, .004], [.041, .09], [.038, .09], [.037, .012], [0, .012]].map(p => new THREE.Vector2(p[0], p[1]));
-  const cup = new THREE.Mesh(new THREE.LatheGeometry(pts, 48), M.ceramic); cup.castShadow = cup.receiveShadow = true; mug.add(cup);
-  const liquid = new THREE.Mesh(new THREE.CircleGeometry(.0372, 40), M.coffee); liquid.rotation.x = -Math.PI / 2; liquid.position.y = .078; mug.add(liquid);
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(.024, .0065, 14, 30, Math.PI), M.ceramic); handle.rotation.z = -Math.PI / 2; handle.position.set(.04, .047, 0); handle.castShadow = true; mug.add(handle);
-  mug.rotation.y = -.7; scene.add(mug);
-  const steamAt = new THREE.Vector3(.36, .09, -.14);
-
-  // notebook + pen
-  const nb = new THREE.Group(); nb.position.set(.3, 0, .42); nb.rotation.y = .22;
-  const nbCover = box(.15, .012, .21, .003, M.cover); nbCover.position.y = .006; nb.add(nbCover);
-  const nbPages = box(.138, .004, .198, .001, M.paper); nbPages.position.set(.003, .0135, 0); nb.add(nbPages);
-  const pen = cyl(.0042, .0042, .14, M.brass, 16); pen.rotation.set(Math.PI / 2, 0, .5); pen.position.set(.115, .0045, .02); nb.add(pen);
-  scene.add(nb);
-
-  // lamp: slim modern LED arm lamp
-  const lamp = new THREE.Group(); lamp.position.set(-1.08, 0, -.42);
-  const lampMat = new THREE.MeshPhysicalMaterial({ color: 0x2a2f38, metalness: .7, roughness: .35 });
-  const lBase = cyl(.07, .075, .014, lampMat); lBase.position.y = .007; lamp.add(lBase);
-  const arm1 = box(.012, .42, .012, .004, lampMat); arm1.position.set(.052, .222, 0); arm1.rotation.z = -.25; lamp.add(arm1);
-  const arm2 = box(.012, .262, .012, .004, lampMat); arm2.position.set(.232, .444, 0); arm2.rotation.z = -(Math.PI / 2 - .197); lamp.add(arm2);
-  const head = box(.25, .016, .05, .006, lampMat); head.position.set(.47, .462, 0); lamp.add(head);
-  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe9cf });
-  const bulb = new THREE.Mesh(new THREE.PlaneGeometry(.22, .026), bulbMat); bulb.rotation.x = Math.PI / 2; bulb.position.set(.47, .4535, 0); lamp.add(bulb);
-  scene.add(lamp); tag(lamp, 'lamp');
-
-  // ---------- office dressing ----------
-  // big daylight window on the back wall (left)
-  function skyTexture(day) {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 768; const x = c.getContext('2d');
-    const g = x.createLinearGradient(0, 0, 0, 768);
-    if (day) { g.addColorStop(0, '#2c68c2'); g.addColorStop(.5, '#5b95dc'); g.addColorStop(.85, '#9cc3ea'); g.addColorStop(1, '#b9d5ef'); }
-    else { g.addColorStop(0, '#0d1d3d'); g.addColorStop(.5, '#24508f'); g.addColorStop(.82, '#5b8fc9'); g.addColorStop(1, '#9cc0e6'); }
-    x.fillStyle = g; x.fillRect(0, 0, 1024, 768);
-    if (day) { x.filter = 'blur(18px)'; x.fillStyle = 'rgba(255,255,255,.6)'; [[180, 160, 140], [520, 110, 180], [820, 190, 120]].forEach(([X, Y, R]) => { x.beginPath(); x.ellipse(X, Y, R, R * .32, 0, 0, 7); x.fill(); }); }
-    x.filter = 'blur(3px)';
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 26; i++) {
-      const w = 30 + rnd() * 70, h = 120 + rnd() * 320, X = i * 42 - 20 + rnd() * 20;
-      x.fillStyle = day ? (v => `rgb(${78 + v},${96 + v},${122 + v})`)(rnd() * 46) : `rgb(${14 + rnd() * 14},${24 + rnd() * 16},${46 + rnd() * 20})`; x.fillRect(X, 768 - h, w, h);
-      for (let k = 0; k < h / 9; k++) { const on = rnd() > .55, warm = rnd() > .3, wx = X + 4 + rnd() * (w - 10); if (!on) continue;
-        x.fillStyle = day ? 'rgba(190,215,240,.5)' : (warm ? 'rgba(255,214,150,.9)' : 'rgba(170,215,255,.9)'); x.fillRect(wx, 768 - h + 6 + k * 9, 4, 3); }
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  }
-  const win = new THREE.Group(); win.position.set(-1.2, .98, -.774);
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.25), new THREE.MeshBasicMaterial({ map: skyTexture(false) }));
-  pane.material.color.setScalar(1.1); win.add(pane);
-  const paneDay = new THREE.Mesh(pane.geometry, new THREE.MeshBasicMaterial({ map: skyTexture(true), transparent: true, opacity: 0, toneMapped: false }));
-  paneDay.material.color.setScalar(.92); paneDay.position.z = .001; win.add(paneDay);
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1c2430, roughness: .45, metalness: .4 });
-  [[1.56, .045, 0, .645], [1.56, .045, 0, -.645], [.045, 1.33, -.765, 0], [.045, 1.33, .765, 0], [.03, 1.25, 0, 0], [1.5, .03, 0, .12]].forEach(([w, h, X, Y]) => { const b = box(w, h, .04, .006, frameMat); b.position.set(X, Y, .02); win.add(b); });
-  const sill = box(1.62, .03, .12, .006, frameMat); sill.position.set(0, -.66, .05); win.add(sill);
-  scene.add(win); tag(win, 'daynight');
-  const strip = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .012), new THREE.MeshBasicMaterial({ color: 0xbfd6ff })); strip.material.color.multiplyScalar(2.2); strip.position.set(.2, 1.78, -.772); scene.add(strip);
-  const wash = new THREE.RectAreaLight ? null : null;
-  // light oak slat panel behind the desk (right) + floating shelf
-  const oakMat = new THREE.MeshPhysicalMaterial({ map: M.wood.map, color: 0x8a7766, roughness: .55 });
-  for (let i = 0; i < 18; i++) { const slat = box(.05, 1.6, .025, .004, oakMat); slat.position.set(.2 + i * .075, 1.0, -.765); slat.castShadow = false; scene.add(slat); }
-  // backlit brand sign on the slat wall
-  (async () => {
-    try { await document.fonts.load('700 80px "IBM Plex Sans KR"'); } catch (e) { }
-    const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'assets/logo-mark.svg'; });
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 300; const x = c.getContext('2d');
-    if (im) x.drawImage(im, 20, 30, 240, 240);
-    x.fillStyle = '#eef3fb'; x.font = '700 128px "IBM Plex Sans KR", "Noto Sans KR", sans-serif'; x.textBaseline = 'alphabetic'; x.fillText('루틴엔진', 290, 175);
-    x.fillStyle = 'rgba(238,243,251,.6)'; x.font = '500 34px "IBM Plex Mono", monospace'; x.fillText('R O U T I N E   E N G I N E', 296, 240);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(.62, .182), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
-    sign.material.color.setScalar(1.25); sign.position.set(1.02, .47, -.742); scene.add(sign);
-  })();
-  const shelf = box(.9, .025, .18, .006, M.white); shelf.position.set(.92, .66, -.68); scene.add(shelf);
-  const bookCols = [0x2f4b6e, 0xd9cbb3, 0xc56b3d, 0x7b8b6f, 0xece7dd, 0x3d3a37];
-  let bx = .56; bookCols.forEach((c, i) => { const h = .16 + (i % 3) * .025, w = .025 + (i % 2) * .01; const bk = box(w, h, .13, .002, new THREE.MeshStandardMaterial({ color: c, roughness: .8 })); bk.position.set(bx, .6725 + h / 2, -.68); bx += w + .004; scene.add(bk); });
-  const vase = cyl(.035, .03, .11, M.ceramic); vase.position.set(1.2, .7275, -.68); scene.add(vase);
-  function leafGeo(w, h) {
-    const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0);
-    sh.bezierCurveTo(-w * .62, h * .35, -w * .45, h * .75, 0, h);
-    sh.bezierCurveTo(w * .45, h * .75, w * .62, h * .35, w / 2, 0); sh.lineTo(-w / 2, 0);
-    const g = new THREE.ExtrudeGeometry(sh, { depth: .002, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -.001); return g;
-  }
-  M.leaf.side = THREE.DoubleSide;
-  // snake plant in a white pot (desk, right back)
-  const plant = new THREE.Group(); plant.position.set(1.42, 0, -.55);
-  const pot = cyl(.08, .062, .15, M.pot); pot.position.y = .075; plant.add(pot);
-  const soil = cyl(.074, .074, .01, new THREE.MeshStandardMaterial({ color: 0x3a2b20, roughness: 1 })); soil.position.y = .145; plant.add(soil);
-  for (let i = 0; i < 11; i++) {
-    const h = .2 + (i * 37 % 11) * .018, blade = new THREE.Mesh(leafGeo(.04, h), M.leaf); blade.castShadow = true;
-    const a = i * 2.39, r = .012 + (i % 4) * .012;
-    blade.position.set(Math.cos(a) * r, .145, Math.sin(a) * r); blade.rotation.set(Math.sin(a) * .18, a, Math.cos(a) * .16);
-    plant.add(blade);
-  }
-  scene.add(plant);
-  // small plant on the window sill
-  const pot2 = cyl(.045, .036, .08, M.pot); pot2.position.set(-1.6, .36, -.72); scene.add(pot2);
-  const sillLeaves = [];
-  for (let i = 0; i < 7; i++) { const h = .1 + (i % 3) * .03, bl = new THREE.Mesh(leafGeo(.03, h), M.leaf); sillLeaves.push(bl); bl.position.set(-1.6 + Math.cos(i * 2.4) * .01, .4, -.72 + Math.sin(i * 2.4) * .01); bl.rotation.set(Math.sin(i * 2.4) * .3, i * 2.4, Math.cos(i * 2.4) * .3); scene.add(bl); }
-
-  // ---------- real 3D models (Khronos glTF Sample Assets) ----------
-  const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder);
-  const firstFrame = new Promise(r => { window.__firstFrame = r; });
-  const place = (name, fn) => firstFrame.then(() => new Promise(r => setTimeout(r, 400))).then(() => gltf.loadAsync('assets/models/' + name + '.glb').then(g => {
-    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const m = o.material; if (m) { m.envMapIntensity = 1.4;
-      // glass "transmission" forces an extra full render of the scene every frame; fake it with plain transparency
-      if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, .35); m.depthWrite = false; o.castShadow = false; } } } });
-    fn(g.scene); shadowFrames = 3;
-  })).catch(() => { });
-  place('DiffuseTransmissionPlant', m => { // desk corner plant replaces the simple snake plant
-    m.scale.setScalar(.52); m.position.set(1.42, 0, -.5); m.rotation.y = -.6; scene.add(m); plant.visible = false;
-    const m2 = m.clone(); m2.scale.setScalar(.2); m2.position.set(-1.62, .335, -.72); m2.rotation.y = 1.2; scene.add(m2); pot2.visible = false; sillLeaves.forEach(b => b.visible = false);
-  });
-  place('DiffuseTransmissionTeacup', m => { m.scale.setScalar(.62); m.position.set(.36, 0, -.14); m.rotation.y = .6; scene.add(m); mug.visible = false; steamAt.set(.36, .05, -.14); });
-  place('GlassVaseFlowers', m => { m.scale.setScalar(.8); m.position.set(1.16, .6725, -.68); scene.add(m); vase.visible = false; });
-
-  // desk mat, pen cup, sticky note
-  const matMat = new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: .95 });
-  const deskMat = box(.82, .004, .36, .006, matMat); deskMat.position.set(.05, .002, .15); deskMat.castShadow = false; scene.add(deskMat);
-  const penCup = cyl(.03, .028, .095, new THREE.MeshPhysicalMaterial({ color: 0x2a3140, metalness: .6, roughness: .35 })); penCup.position.set(-.38, .0475, -.3); scene.add(penCup);
-  [[0xe9e4da, .01, .02], [0x2b2b2b, -.01, -.008], [0xd8662a, .012, -.012]].forEach(([c, X, Z], i) => { const pn = cyl(.004, .004, .15, new THREE.MeshStandardMaterial({ color: c, roughness: .5 }), 10); pn.position.set(-.38 + X, .11, -.3 + Z); pn.rotation.set(Z * 9, 0, X * 12 - .05); scene.add(pn); });
-  const note = new THREE.Mesh(new THREE.PlaneGeometry(.06, .06), new THREE.MeshStandardMaterial({ color: 0xffe27a, roughness: .9 })); note.position.set(-.37, .2, -.386); note.rotation.z = .08; scene.add(note);
-
-  // steam from the cup
-  const steamTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const fxScene = new THREE.Scene(); // drawn after AO so the soft sprites are not shaded as solids
-  const steam = []; for (let i = 0; i < 9; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, depthWrite: false, opacity: 0 })); sp.userData.t = i / 9; fxScene.add(sp); steam.push(sp); }
-  // plane blinking across the night sky
-  const plane = new THREE.Mesh(new THREE.SphereGeometry(.004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4d4d })); plane.material.color.multiplyScalar(3); scene.add(plane);
-
-  // ---------- lights ----------
-  const hemi = new THREE.HemisphereLight(0x8fb2ff, 0x1a2234, .5); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0x9ec4ff, 1.5);
-  sun.position.set(-2.2, 2.4, -.2); sun.target.position.set(.1, 0, .1);
-  sun.castShadow = true; const sz = small() ? 1024 : 2048; sun.shadow.mapSize.set(sz, sz);
-  Object.assign(sun.shadow.camera, { left: -1.9, right: 1.9, top: 1.6, bottom: -1.2, near: .5, far: 6 });
-  sun.shadow.bias = -.0003; sun.shadow.normalBias = .01; sun.shadow.radius = 5;
-  scene.add(sun, sun.target);
-  const downs = [[-.3, .1], [.9, .05]].map(([X, Z]) => { const d = new THREE.SpotLight(0xe6eeff, 5.5, 4.2, .62, 1, 1.4); d.position.set(X, 2.5, Z); d.target.position.set(X * .9, 0, Z); scene.add(d, d.target); return d; });
-  const winDir = new THREE.Vector3(.35, -.62, .7).normalize();
-  const winSun = new THREE.DirectionalLight(0xfff0d6, 0);
-  winSun.target.position.set(-.75, 0, .35); winSun.position.copy(winSun.target.position).addScaledVector(winDir, -4.5);
-  winSun.castShadow = true; winSun.shadow.mapSize.set(sz, sz);
-  Object.assign(winSun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 9 });
-  winSun.shadow.bias = -.0004; winSun.shadow.normalBias = .01; winSun.shadow.radius = 2;
-  scene.add(winSun, winSun.target);
-  // soft light shaft + dust in the beam
-  const shaft = (() => {
-    const W = [[-1.95, .355], [-.45, .355], [-.45, 1.605], [-1.95, 1.605]].map(([X, Y]) => new THREE.Vector3(X, Y, -.77));
-    const F = W.map(v => v.clone().addScaledVector(winDir, -v.y / winDir.y));
-    const pos = [], uv = [];
-    for (let i = 0; i < 4; i++) { const a = W[i], b = W[(i + 1) % 4], c = F[(i + 1) % 4], d = F[i];
-      pos.push(...a.toArray(), ...b.toArray(), ...c.toArray(), ...a.toArray(), ...c.toArray(), ...d.toArray()); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const m = new THREE.ShaderMaterial({ uniforms: { k: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'uniform float k;varying vec2 vUv;void main(){float e=smoothstep(0.,.25,vUv.x)*smoothstep(1.,.75,vUv.x);float l=(1.-vUv.y)*.8+.2;gl_FragColor=vec4(vec3(1.,.93,.8)*k*e*l*.032,1.);}' });
-    const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 2; mesh.frustumCulled = false; return mesh;
-  })();
-  const dust = (() => {
-    const n = 70, p = new Float32Array(n * 3), seeds = [];
-    for (let i = 0; i < n; i++) seeds.push([Math.random(), Math.random(), Math.random()]);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff1d8, size: .006, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-    pts.userData.seeds = seeds; pts.frustumCulled = false; return pts;
-  })();
-  fxScene.add(shaft, dust);
-  const front = new THREE.DirectionalLight(0x6f8fd8, .5); front.position.set(1.4, 1.8, 2.6); scene.add(front);
-  const spot = new THREE.SpotLight(0xffe4c4, 2.4, 2.4, 1.05, 1, 1.4);
-  spot.position.set(-.61, .45, -.42); spot.target.position.set(-.55, 0, -.05); scene.add(spot, spot.target);
-
-  // ---------- camera path ----------
-  // p: position, t: look target, s: horizontal view shift (subject moves right when > 0), f: focused screen
-  const K = [
-    { p: [0, .62, 2.05], t: [0, .2, -.2], s: 0, f: null, e: 1 },
-    { p: [-.3, .46, 1.22], t: [.02, .33, -.4], s: .27, f: sMon, e: 1 },
-    { p: [.46, .38, 1.2], t: [.74, .12, .08], s: -.3, f: sLap, e: 1 },
-    { p: [-.42, .3, .76], t: [-.74, .11, -.16], s: .3, f: sTab, e: 1 },
-    { p: [-.24, .2, .78], t: [-.42, .075, .3], s: -.2, f: sPh, e: 1 },
-    { p: [.7, .75, 2.1], t: [0, .3, -.3], s: 0, f: null, e: 1 },
-    { p: [.05, 1.75, .9], t: [0, 0, .02], s: 0, f: null, e: 1 },
-    { p: [.9, .9, 2.3], t: [0, .15, -.1], s: 0, f: null, e: 1 },
-    { p: [-.4, .75, 2.7], t: [0, 1.0, -.3], s: .2, f: null, e: 1 },
-  ].map(k => ({ ...k, p: new THREE.Vector3(...k.p), t: new THREE.Vector3(...k.t) }));
-  const secs = [...document.querySelectorAll('section[data-cam]')];
-  const posCurve = new THREE.CatmullRomCurve3(K.map(k => k.p), false, 'centripetal');
-  const tgtCurve = new THREE.CatmullRomCurve3(K.map(k => k.t), false, 'centripetal');
-  const cur = { p: K[0].p.clone(), t: K[0].t.clone(), s: 0, e: 1 };
-  const want = { p: new THREE.Vector3(), t: new THREE.Vector3(), s: 0, e: 1 };
-  const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-  let focus = null, camPos = 0;
-  function path() {
-    if (small()) { want.p.copy(K[0].p); want.t.copy(K[0].t); want.s = 0; want.e = K[0].e; focus = null; return; }
-    const vc = scrollY + innerHeight / 2, n = Math.min(secs.length, K.length);
-    const cen = j => j === 0 ? innerHeight / 2 : secs[j].classList.contains('build') ? secs[j].offsetTop + secs[j].offsetHeight - innerHeight / 2 : secs[j].offsetTop + Math.min(secs[j].offsetHeight, innerHeight * 1.4) / 2;
-    let i = 0; for (let j = 0; j < n; j++) if (cen(j) <= vc) i = j;
-    const a = K[i], b = K[Math.min(i + 1, n - 1)];
-    const u = i >= n - 1 ? 0 : ss(.18, .82, (vc - cen(i)) / (cen(i + 1) - cen(i)));
-    const g = (i + u) / (K.length - 1);
-    posCurve.getPoint(g, want.p); tgtCurve.getPoint(g, want.t);
-    want.s = a.s + (b.s - a.s) * u; want.e = a.e + (b.e - a.e) * u;
-    focus = null; camPos = i + u;
-    // build sections: dolly straight into the device until its screen fills the view
-    const f = window.__fill;
-    if (f && f.k > 0) {
-      const scr = f.id === 'web' ? sMon : sLap, prm = scr.geometry.parameters;
-      scr.getWorldPosition(fp); scr.getWorldQuaternion(fq); fn.set(0, 0, 1).applyQuaternion(fq);
-      const th = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), d = Math.min(prm.height / 2 / th, prm.width / 2 / (th * camera.aspect)) * .96;
-      fk = f.k; want.p.lerp(fp.clone().addScaledVector(fn, d), fk); want.t.lerp(fp, fk); want.s *= 1 - fk;
-    } else fk = 0;
-  }
-  const fp = new THREE.Vector3(), fn = new THREE.Vector3(), fq = new THREE.Quaternion(); let fk = 0;
-
-  // ---------- quality ----------
-  let dprCap = small() ? 1.25 : 1.5;
-  function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, dprCap));
-    renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 50 : 32; camera.updateProjectionMatrix();
-  }
-  addEventListener('resize', resize); resize();
-
-  // ---------- interaction ----------
-  const ptr = new THREE.Vector2(), ptrS = new THREE.Vector2(), ray = new THREE.Raycaster(); let lampOn = true, lampK = 1;
-  addEventListener('pointermove', e => { ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); });
-  const overUI = el => el.closest && el.closest('a,button,.shell,.nav');
-  function pick(e) {
-    const v = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-    ray.setFromCamera(v, camera); const hit = ray.intersectObjects(clickable, false)[0];
-    return hit ? hit.object.userData.go : null;
-  }
-  addEventListener('click', e => {
-    if (overUI(e.target)) return; const id = pick(e); if (!id) return;
-    if (id === 'lamp' || id === 'daynight') setDay(!isDay); // devices no longer jump to sections; use the text links
-  });
-  let hoverT = 0;
-  addEventListener('pointermove', e => {
-    const now = performance.now(); if (now - hoverT < 80) return; hoverT = now;
-    const h = !overUI(e.target) && pick(e); document.body.style.cursor = h === 'lamp' || h === 'daynight' ? 'pointer' : '';
-  });
-
-  // ---------- day / night (night is the default) ----------
-  let isDay = false, dayK = 0;
-  const C = (h) => new THREE.Color(h);
-  const N = { hs: C(0x8fb2ff), hg: C(0x1a2234), hi: .5, sc: C(0x9ec4ff), si: 1.5, di: 5.5, bg: C(0x0b1220), wall: C(0x3a4658), ex: 1 };
-  const D = { hs: C(0xe4eeff), hg: C(0x8c8577), hi: 1.05, sc: C(0xfff1dc), si: 1.7, di: 2.2, bg: C(0x5d6b80), wall: C(0x5a6779), ex: 1.02 };
+<script>
+// 사무실 장면: 미리 렌더한 영상을 스크롤 위치에 맞춰 보여 줍니다 (3D 계산 없음)
+(() => {
+  const stage = document.getElementById('stage'), wrap = stage.querySelector('.st-in');
+  const vN = document.getElementById('ofN'), vD = document.getElementById('ofD'), tab = document.getElementById('tabv');
   const btn = document.getElementById('dn');
-  function setDay(v) { isDay = v; lampOn = !v; if (btn) { btn.setAttribute('aria-pressed', v); btn.querySelector('span').textContent = v ? '밤으로' : '낮으로'; btn.querySelector('b').textContent = v ? '☾' : '☀'; } }
-  if (btn) btn.addEventListener('click', () => setDay(!isDay));
-  const tmpC = new THREE.Color();
+  const narrow = () => innerWidth < 900;
+  const RW = 1440, RH = 810, FPS = 30;
+  const A = 'assets/office/';
+  let isDay = false, metaN = null, metaD = null, dayLoaded = false, dReady = false;
 
-  // ---------- loop ----------
-  const clock = new THREE.Clock(); const look = new THREE.Vector3(); let shown = false, running = true;
-  document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { clock.getDelta(); requestAnimationFrame(frame); } });
-  let ema = 16, prevT = 0, slowT = 0, lastScroll = 0, lastDraw = 0, heldFor = 0;
-  addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
-  addEventListener('pointermove', () => { lastScroll = performance.now(); }, { passive: true });
-  function frame(now = performance.now()) {
-    if (!running) return;
-    if (now - lastScroll > 1200 && now - lastDraw < 31) { requestAnimationFrame(frame); return; }
-    lastDraw = now;
-    heldFor = window.__officeHold ? heldFor + 1 : 0; // keep drawing ~0.5s so the camera reaches the screen before pausing
-    if (heldFor > 30 && shown) { if (!vid.paused) vid.pause(); clock.getDelta(); setTimeout(() => requestAnimationFrame(frame), 200); return; }
-    if (small() && shown && scrollY > innerHeight * 1.05) { if (!vid.paused) vid.pause(); clock.getDelta(); setTimeout(() => requestAnimationFrame(frame), 250); return; }
-    const wantVid = !small() && camPos > 2.4 && camPos < 4.6;
-    if (wantVid && vid.paused) tryPlay(); else if (!wantVid && !vid.paused) vid.pause();
-    const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime, k = reduce ? 1 : 1 - Math.exp(-dt * 2.4);
-    path();
-    cur.p.lerp(want.p, k); cur.t.lerp(want.t, k); cur.s += (want.s - cur.s) * k; cur.e += (want.e - cur.e) * k;
-    ptrS.lerp(ptr, reduce ? 0 : 1 - Math.exp(-dt * 1.6));
-    const narrow = camera.aspect < 1;
-    camera.position.copy(cur.p);
-    if (narrow) { camera.position.sub(cur.t).multiplyScalar(1.25).add(cur.t); camera.position.y += .04; }
-    camera.position.x += ptrS.x * .03 * (1 - fk); camera.position.y += ptrS.y * .018 * (1 - fk);
-    look.copy(cur.t); camera.lookAt(look);
-    const W = innerWidth, H = innerHeight;
-    if (narrow) camera.setViewOffset(W, H, 0, H * .17, W, H);
-    else camera.setViewOffset(W, H, -cur.s * W, 0, W, H);
+  // first picture: a still render (portrait on phones)
+  const poster = (day) => A + (narrow() ? 'still-m-' : 'still-') + (day ? 'day' : 'night') + '.jpg';
+  vN.poster = poster(false);
+  const im = new Image(); im.onload = () => stage.classList.add('on'); im.src = vN.poster; setTimeout(() => stage.classList.add('on'), 1500);
 
-    lampK += ((lampOn ? 1 : 0) - lampK) * (1 - Math.exp(-dt * 3));
-    dayK += ((isDay ? 1 : 0) - dayK) * (reduce ? 1 : 1 - Math.exp(-dt * 2.2));
-    hemi.color.lerpColors(N.hs, D.hs, dayK); hemi.groundColor.lerpColors(N.hg, D.hg, dayK); hemi.intensity = N.hi + (D.hi - N.hi) * dayK;
-    sun.color.lerpColors(N.sc, D.sc, dayK); sun.intensity = N.si + (D.si - N.si) * dayK;
-    downs.forEach(d => d.intensity = N.di + (D.di - N.di) * dayK);
-    scene.background.lerpColors(N.bg, D.bg, dayK); scene.fog.color.copy(scene.background);
-    M.wall.color.lerpColors(N.wall, D.wall, dayK);
-    paneDay.material.opacity = dayK;
-    winSun.intensity = 3.6 * dayK; if (winSun.visible !== dayK > .01) { winSun.visible = dayK > .01; shadowFrames = 2; } shaft.material.uniforms.k.value = dayK; shaft.visible = dust.visible = dayK > .01;
-    if (dust.visible) { const a = dust.geometry.attributes.position; dust.userData.seeds.forEach(([u, v, w], i) => {
-      const q = (w + t * .012 * (.5 + u)) % 1, X = -1.9 + u * 1.4 + Math.sin(t * .3 + i) * .02, Y = .36 + v * 1.2;
-      const o = new THREE.Vector3(X, Y, -.77).addScaledVector(winDir, q * (-Y / winDir.y)); a.setXYZ(i, o.x, o.y, o.z); }); a.needsUpdate = true;
-      dust.material.opacity = .35 * dayK; }
-    spot.intensity = 2.4 * lampK; bulbMat.color.setRGB(.25 + 2.2 * lampK, .23 + 1.9 * lampK, .2 + 1.5 * lampK);
-    renderer.toneMappingExposure = cur.e * (N.ex + (D.ex - N.ex) * dayK);
-
-    for (const s of screens) {
-      s.userData.mat.color.setScalar(.93);
-    }
-    if (pageTex) { // hold at top 4s, scroll down 2.6s, hold 4s, scroll back up
-      const cyc = t % 13.2, span = Math.min(1 - pageTex.repeat.y, pageTex.repeat.y * 1.3);
-      const d = cyc < 4 ? 0 : cyc < 6.6 ? ss(0, 1, (cyc - 4) / 2.6) : cyc < 10.6 ? 1 : 1 - ss(0, 1, (cyc - 10.6) / 2.6);
-      pageTex.offset.y = span * (1 - d);
-    }
-
-    for (const sp of steam) {
-      sp.userData.t = (sp.userData.t + dt * .16) % 1; const q = sp.userData.t;
-      sp.position.set(steamAt.x + Math.sin(t * 1.3 + q * 7) * .012 * q, steamAt.y + q * .16, steamAt.z + Math.cos(t + q * 5) * .006);
-      sp.scale.setScalar(.02 + q * .05); sp.material.opacity = Math.sin(q * Math.PI) * .22 * (1 - dayK * .6);
-    }
-    const pq = (t % 40) / 40; plane.position.set(-1.95 + pq * 1.5, 1.42 + Math.sin(pq * 3) * .03, -.77); plane.visible = (t * 1.3 % 1) < .18 && dayK < .5;
-    if (shadowFrames > 0) { renderer.shadowMap.needsUpdate = true; shadowFrames--; }
-    renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(fxScene, camera);
-    // adaptive resolution on slow GPUs
-    ema = ema * .93 + Math.min(now - (prevT || now), 80) * .07; prevT = now;
-    if (ema > 26 && dprCap > 1) { slowT += dt; if (slowT > 1.5) { slowT = 0; ema = 16; dprCap = Math.max(1, dprCap - .25); resize(); } } else slowT = 0;
-    if (!shown) { shown = true; canvas.classList.add('on'); window.__firstFrame && window.__firstFrame(); }
-    requestAnimationFrame(frame);
+  // videos are only used on wider screens; phones keep the still image
+  function setup(v, name, cb) {
+    const ext = v.canPlayType('video/mp4; codecs="avc1.640028"') ? '.mp4' : '.webm';
+    fetch(A + name + '.json').then(r => r.json()).then(m => { cb(m); v.src = A + name + ext; v.load(); }).catch(() => { });
   }
-  requestAnimationFrame(frame);
-}
+  if (!narrow()) setup(vN, 'night', m => metaN = m);
+
+  // scroll position -> frame
+  function frameAt(meta, T) {
+    let lo = 0, hi = meta.length - 1;
+    if (T <= meta[0].T) return 0; if (T >= meta[hi].T) return hi;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (meta[mid].T <= T) lo = mid; else hi = mid; }
+    return T - meta[lo].T < meta[hi].T - T ? lo : hi;
+  }
+  const seek = { N: { busy: false, want: -1 }, D: { busy: false, want: -1 } };
+  function go(v, s, t) {
+    if (Math.abs(v.currentTime - t) < .5 / FPS) return;
+    if (s.busy) { s.want = t; return; }
+    s.busy = true; v.currentTime = t;
+  }
+  vD.addEventListener('seeked', () => { if (!dReady) { dReady = true; if (isDay) vD.classList.add('on'); } });
+  for (const [v, s] of [[vN, seek.N], [vD, seek.D]]) v.addEventListener('seeked', () => { s.busy = false; if (s.want >= 0) { const t = s.want; s.want = -1; go(v, s, t); } });
+
+  // live factory video laid onto the tablet screen of the current frame
+  function homography(w, h, p) { // maps the w*h box onto the 4 corner points p (TL, TR, BR, BL)
+    const [x0, y0] = p[0], [x1, y1] = p[1], [x2, y2] = p[2], [x3, y3] = p[3];
+    const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+    const den = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / den, hh = (dx1 * sy - sx * dy1) / den;
+    const a = x1 - x0 + g * x1, b = x3 - x0 + hh * x3, d = y1 - y0 + g * y1, e = y3 - y0 + hh * y3;
+    return `matrix3d(${a / w},${d / w},0,${g / w},${b / h},${e / h},0,${hh / h},0,0,1,0,${x0},${y0},0,1)`;
+  }
+  function tablet(q, T) {
+    const on = q && T > 2.3 && T < 4.7 && q.every(c => c[2] && c[0] > -.2 && c[0] < 1.2 && c[1] > -.2 && c[1] < 1.2);
+    if (!on) { if (!tab.paused) tab.pause(); tab.style.opacity = 0; return; }
+    if (!tab.src) tab.src = tab.dataset.src;
+    if (tab.paused) tab.play().catch(() => { });
+    const W = wrap.clientWidth, H = wrap.clientHeight, s = Math.max(W / RW, H / RH), ox = (W - RW * s) / 2, oy = (H - RH * s) / 2;
+    tab.style.transform = homography(290, 195, q.map(c => [c[0] * RW * s + ox, c[1] * RH * s + oy]));
+    tab.style.opacity = 1;
+  }
+
+  // subtle pointer parallax on the whole picture
+  const ptr = { x: 0, y: 0, cx: 0, cy: 0 };
+  addEventListener('pointermove', e => { ptr.x = e.clientX / innerWidth - .5; ptr.y = e.clientY / innerHeight - .5; tickSoon(); }, { passive: true });
+
+  let raf = 0;
+  function tickSoon() { if (!raf) raf = requestAnimationFrame(tick); }
+  function tick() {
+    raf = 0;
+    if (window.__officeHold) return;
+    const T = window.__T ? window.__T() : 0;
+    if (metaN && vN.readyState >= 1) { const i = frameAt(metaN, T); go(vN, seek.N, (i + .5) / FPS); tablet(metaN[i].q, T); }
+    if (isDay && metaD && vD.readyState >= 1) go(vD, seek.D, (frameAt(metaD, T) + .5) / FPS);
+    ptr.cx += (ptr.x - ptr.cx) * .12; ptr.cy += (ptr.y - ptr.cy) * .12;
+    if (!narrow()) wrap.style.transform = `translate3d(${(-ptr.cx * 18).toFixed(2)}px,${(-ptr.cy * 10).toFixed(2)}px,0)`;
+    if (Math.abs(ptr.x - ptr.cx) + Math.abs(ptr.y - ptr.cy) > .002) tickSoon();
+  }
+  addEventListener('scroll', tickSoon, { passive: true });
+  addEventListener('resize', tickSoon);
+  vN.addEventListener('loadedmetadata', tickSoon); vD.addEventListener('loadedmetadata', tickSoon);
+
+  // day / night (night is the default); the day picture loads on first use
+  function setDay(v) {
+    isDay = v;
+    if (btn) { btn.setAttribute('aria-pressed', v); btn.querySelector('span').textContent = v ? '밤으로' : '낮으로'; btn.querySelector('b').textContent = v ? '☾' : '☀'; }
+    if (v && !dayLoaded) { dayLoaded = true; vD.poster = poster(true); if (!narrow()) setup(vD, 'day', m => { metaD = m; tickSoon(); }); }
+    vD.classList.toggle('on', v && (narrow() || dReady)); tickSoon();
+  }
+  if (btn) btn.addEventListener('click', () => setDay(!isDay));
+  tickSoon();
+})();
 </script>
 <script type="module">
 import * as THREE from 'three';
