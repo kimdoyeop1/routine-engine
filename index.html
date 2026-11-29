@@ -569,8 +569,8 @@ window.__T=()=>{const ss=document.querySelectorAll('section[data-cam]'),c=innerH
     const v=it.vid;if(v){ // 04 완성: the real footage takes over from the finished still and plays from its first frame
       if(b>2.5&&!v.src)v.src=v.dataset.src+(v.canPlayType('video/mp4; codecs="avc1.640028"')?'.mp4':'.webm');
       sc.style.setProperty('--v',cl((b-3)*5));
-      // phones: the TWIN PRO footage waits until the finger stops scrolling, so its motion never stacks on the scroll
-      const settled=!(narrow()&&it.id==='video')||performance.now()-lastScroll>380;
+      // footage waits until scrolling stops, so its motion never stacks on the scroll
+      const settled=performance.now()-lastScroll>380;
       if(b>3.02&&settled){if(v.paused)v.play().catch(()=>{})}else if(b>3.02){if(!v.paused)v.pause()}else if(!v.paused||v.currentTime>0){v.pause();if(b<2.9&&v.readyState)v.currentTime=0}
     }
   }
@@ -583,7 +583,8 @@ window.__T=()=>{const ss=document.querySelectorAll('section[data-cam]'),c=innerH
     let last=null;it.cos.forEach(c=>{const on=b>=+c.dataset.s&&b<+c.dataset.e;c.classList.toggle('on',on);c.classList.remove('last');if(on)last=c});if(last)last.classList.add('last');
     const v=it.vid;pl.style.opacity=cl((b-3)*5);
     if(b>2.5&&!v.src)v.src=v.dataset.src+(v.canPlayType('video/mp4; codecs="avc1.640028"')?'.mp4':'.webm');
-    if(b>3.02){if(v.paused)v.play().catch(()=>{})}else if(!v.paused||v.currentTime>0){v.pause();if(b<2.9&&v.readyState)v.currentTime=0}
+    const settled=performance.now()-lastScroll>380;
+    if(b>3.02&&settled){if(v.paused)v.play().catch(()=>{})}else if(b>3.02){if(!v.paused)v.pause()}else if(!v.paused||v.currentTime>0){v.pause();if(b<2.9&&v.readyState)v.currentTime=0}
   }
   function update(){
     let fill=null,hold=false;
@@ -690,7 +691,7 @@ document.getElementById('copy').addEventListener('click',async function(){
     const on = q && T > 2.3 && T < 4.7 && q.every(c => c[2] && c[0] > -.2 && c[0] < 1.2 && c[1] > -.2 && c[1] < 1.2);
     if (!on) { if (!tab.paused) tab.pause(); tab.style.opacity = 0; return; }
     if (!tab.src) tab.src = tab.dataset.src + (tab.canPlayType('video/mp4; codecs="avc1.640028"') ? '.mp4' : '.webm');
-    if (tab.paused) tab.play().catch(() => { });
+    if (performance.now() - lastScroll > 380) { if (tab.paused) tab.play().catch(() => { }); } else if (!tab.paused) tab.pause(); // still while scrolling
     const W = wrap.clientWidth, H = wrap.clientHeight, s = Math.max(W / RW, H / RH), ox = (W - RW * s) / 2, oy = (H - RH * s) / 2;
     tab.style.transform = homography(290, 195, q.map(c => [c[0] * RW * s + ox, c[1] * RH * s + oy]));
     tab.style.opacity = 1;
@@ -715,7 +716,8 @@ document.getElementById('copy').addEventListener('click',async function(){
   // the phone frame in the 게임 section matches the phone in the video (54% of the rendered height)
   const phSize = () => { if (narrow()) return; const W = wrap.clientWidth, H = wrap.clientHeight; document.documentElement.style.setProperty('--phh', (.54 * RH * Math.max(W / RW, H / RH)).toFixed(1) + 'px'); };
   addEventListener('resize', phSize); phSize();
-  addEventListener('scroll', tickSoon, { passive: true });
+  let lastScroll = 0, idle = 0;
+  addEventListener('scroll', () => { lastScroll = performance.now(); clearTimeout(idle); idle = setTimeout(tickSoon, 420); tickSoon(); }, { passive: true });
   addEventListener('resize', tickSoon);
   vN.addEventListener('loadedmetadata', tickSoon); vD.addEventListener('loadedmetadata', tickSoon);
 
