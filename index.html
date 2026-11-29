@@ -1252,9 +1252,12 @@ function boot() {
     const sw = b > 1 && b < 2 ? s1 : b > 2 && b < 3 ? s2 : null; sweep.visible = sw !== null && Math.abs(sw) < 62; if (sweep.visible) sweep.position.x = sw;
     const nst = b < 1 ? 1 : b < 2 ? 2 : b < 3.3 ? 3 : 4; if (nst !== stage) { stage = nst; root.dataset.st = stage; if (stage < 4) { select(null); alarm = false; updEq(); } }
     const fin = stage === 4; trucks.forEach(t => t.visible = fin); puffs.forEach(p => p.visible = fin); EQ.forEach(e => e.ring.visible = fin); trees.visible = cars.visible = b > 2.85;
-    if (!fin) { want.yaw = base.yaw + (b - 2) * .12; want.el = base.el; want.dist = baseDist() * (1.12 - .03 * b); want.tgt.set(2, 0, 5); }
+    const still = small(); // on phones the page scroll is the only motion: the camera stays put
+    if (still) { if (!focus) { want.yaw = base.yaw; want.el = base.el; want.dist = baseDist(); want.tgt.set(2, 0, 5); } }
+    else if (!fin) { want.yaw = base.yaw + (b - 2) * .12; want.el = base.el; want.dist = baseDist() * (1.12 - .03 * b); want.tgt.set(2, 0, 5); }
     else if (want.dist > baseDist() * 1.01 && !focus) want.dist = baseDist();
-    if (!focus && now - lastUser > 4000 && !drag && fin) { want.yaw += ((base.yaw + Math.sin(t * .05) * .3) - want.yaw) * k * .3; want.el += (base.el - want.el) * k * .3; }
+    if (!still && !focus && now - lastUser > 4000 && !drag && fin) { want.yaw += ((base.yaw + Math.sin(t * .05) * .3) - want.yaw) * k * .3; want.el += (base.el - want.el) * k * .3; }
+    if (still && !focus) { st.yaw = want.yaw; st.el = want.el; st.dist = want.dist; st.tgt.copy(want.tgt); }
     st.yaw += (want.yaw - st.yaw) * k; st.el += (want.el - st.el) * k; st.dist += (want.dist - st.dist) * k; st.tgt.lerp(want.tgt, k);
     camera.position.set(Math.cos(st.el) * Math.sin(st.yaw), Math.sin(st.el), Math.cos(st.el) * Math.cos(st.yaw)).multiplyScalar(st.dist).add(st.tgt);
     camera.lookAt(st.tgt);
