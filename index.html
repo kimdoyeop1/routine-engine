@@ -1000,7 +1000,7 @@ const root = document.getElementById('ops');
 const sec = document.getElementById('auto');
 if (root) {
   // the office scene behind this section pauses while the section fully covers the screen
-  const hold = () => { const r = sec.getBoundingClientRect(); window.__officeHold = r.top < -160 && r.bottom > innerHeight + 160; };
+  const hold = () => { const r = sec.getBoundingClientRect(); window.__officeHold = r.top < innerHeight * .3 && r.bottom > innerHeight * .7; };
   addEventListener('scroll', hold, { passive: true }); hold();
   try { boot(); } catch (e) { console.warn('ops', e); root.classList.add('nogl'); }
 }
@@ -1293,7 +1293,7 @@ function boot() {
     const trailer = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.8, 4.4), std(0xeef1f5, .5, .2)); trailer.position.set(0, 1.2, -.9);
     const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.5, 1.5), cabMats[i % 3]); cab.position.set(0, .95, 2.15);
     const lights = new THREE.Mesh(new THREE.BoxGeometry(1.3, .2, .05), new THREE.MeshBasicMaterial({ color: 0xfff4d6 })); lights.position.set(0, .6, 2.92);
-    tg.add(trailer, cab, lights); tg.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    tg.add(trailer, cab, lights);
     const lp = loops[i % 4]; tg.userData = { lp, d: rnd() * lp.L, v: 4 + rnd() * 2.5, yaw: 0, init: false }; scene.add(tg); trucks.push(tg);
   }
   function along(lp, d, out) {
@@ -1334,7 +1334,7 @@ function boot() {
   // steam plumes
   const puffs = [];
   [...towers.map(p => [p, 3.2, 1.6]), ...plumes.map(p => [p, 1, .7])].forEach(([p, w, k]) => {
-    for (let i = 0; i < 10; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0, color: 0xf3f6fa })); sp.userData = { o: p, q: i / 10, w, k }; scene.add(sp); puffs.push(sp); }
+    for (let i = 0; i < 6; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0, color: 0xf3f6fa })); sp.userData = { o: p, q: i / 6, w, k }; scene.add(sp); puffs.push(sp); }
   });
 
   // ---------- lights ----------
@@ -1364,7 +1364,8 @@ function boot() {
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
   function hit(e) { const r = canvas.getBoundingClientRect(); v2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(v2, camera); const h = ray.intersectObjects(pick, false)[0]; return h ? h.object.userData.eq : null; }
   let hoverEq = null;
-  function hover(e) { hoverEq = hit(e); canvas.style.cursor = hoverEq ? 'pointer' : 'grab'; }
+  let hoverT = 0;
+  function hover(e) { const n = performance.now(); if (n - hoverT < 70) return; hoverT = n; hoverEq = hit(e); canvas.style.cursor = hoverEq ? 'pointer' : 'grab'; }
   function click(e) { const q = hit(e); select(q && q !== focus ? q : null); }
   function select(e) {
     focus = e; root.querySelectorAll('#eq li').forEach(li => li.classList.toggle('sel', !!e && li.dataset.id === e.id));
@@ -1423,6 +1424,7 @@ function boot() {
     if (!visible) return; tick++; tickClock();
     alarm = (tick % 24) >= 6 && (tick % 24) < 15; if (tick % 2 === 0) updEq();
     if (tick % 7 === 0) logRow(new Date(), true);
+    if (tick % 3 === 0) layoutFeeds();
     if (tick % 5 === 0) { util.shift(); util.push(58 + rnd() * 30); drawSpark(); }
   }, 1000);
   tickClock(); updEq(); requestAnimationFrame(drawSpark);
@@ -1433,24 +1435,35 @@ function boot() {
     { p: [14, 9, 40], l: [-2, 1, 27] }, { p: [56, 24, 6], l: [32, 9, -12] },
   ].map(c => ({ cam: new THREE.PerspectiveCamera(46, 1.4, 1, 260), p: new THREE.Vector3(...c.p), l: new THREE.Vector3(...c.l) }));
   const tiles = [...root.querySelectorAll('.cam')];
+  const ovScene = new THREE.Scene(), ovCam = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+  const feeds = tiles.map(() => { const rt = new THREE.WebGLRenderTarget(4, 4); const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: rt.texture })); ovScene.add(q); return { rt, q, r: null }; });
+  let live = true, rr = 0;
+  function layoutFeeds() {
+    if (small()) return; const cr = canvas.getBoundingClientRect(), pr = renderer.getPixelRatio();
+    feeds.forEach((f, i) => { const r = tiles[i].getBoundingClientRect(); if (!r.width) { f.r = null; return; }
+      f.r = { x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height }; f.rt.setSize(Math.round(r.width * pr), Math.round(r.height * pr));
+      f.q.position.set(f.r.x + f.r.w / 2, H - f.r.y - f.r.h / 2, 0); f.q.scale.set(f.r.w, f.r.h, 1);
+      cctv[i].cam.aspect = r.width / r.height; cctv[i].cam.updateProjectionMatrix(); });
+    ovCam.right = W; ovCam.top = H; ovCam.updateProjectionMatrix();
+  }
 
   // ---------- sizing / visibility ----------
-  let W = 1, H = 1;
+  let W = 1, H = 1, dprCap = small() ? 1.25 : 1.5, shadowDirty = true;
   function size() {
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W || !H) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, small() ? 1.5 : 1.75)); renderer.setSize(W, H, false);
-    camera.aspect = W / H; camera.updateProjectionMatrix(); if (!focus) want.dist = baseDist(); drawSpark();
+    renderer.setPixelRatio(Math.min(devicePixelRatio, dprCap)); renderer.setSize(W, H, false); shadowDirty = true;
+    camera.aspect = W / H; camera.updateProjectionMatrix(); if (!focus) want.dist = baseDist(); drawSpark(); layoutFeeds();
   }
   new ResizeObserver(size).observe(canvas); size(); st.dist = want.dist;
   let visible = false;
   let loopOn = false;
-  const start = () => { if (loopOn || !visible || document.hidden) return; loopOn = true; clock.getDelta(); requestAnimationFrame(frame); };
+  const start = () => { if (loopOn || !visible || document.hidden) return; loopOn = true; prev = 0; clock.getDelta(); requestAnimationFrame(frame); };
   new IntersectionObserver(es => { visible = es[0].isIntersecting; start(); }, { rootMargin: '120px' }).observe(root);
   document.addEventListener('visibilitychange', start);
 
   // ---------- loop ----------
   const clock = new THREE.Clock(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-  let last = 0;
+  let last = 0, prev = 0, ema = 16, slowT = 0;
   function frame(now) {
     if (!visible || document.hidden) { loopOn = false; return; }
     if (small() && now - last < 30) { requestAnimationFrame(frame); return; }
@@ -1474,25 +1487,24 @@ function boot() {
     const pq = (t * .6) % 1; pulse.visible = alarm; pulse.scale.setScalar(5 + pq * 12); pulse.material.opacity = (1 - pq) * .9;
 
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
-    renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+    if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
+    renderer.render(scene, camera);
 
     // labels
     const place = (p, el) => { tmp2.copy(p).project(camera); const vis = tmp2.z < 1 && Math.abs(tmp2.x) < 1.05 && Math.abs(tmp2.y) < 1.05;
       el.style.opacity = vis ? 1 : 0; if (vis) el.style.transform = `translate(${(tmp2.x * .5 + .5) * W}px,${(-tmp2.y * .5 + .5) * H}px) translate(-50%,-100%)`; };
     EQ.forEach(e => place(e.top, e.tag)); if (!small()) extraTags.forEach(x => place(x.p, x.el));
 
-    // CCTV tiles (desktop)
-    if (!small() && tiles.length) {
-      const cr = canvas.getBoundingClientRect(); renderer.setScissorTest(true);
-      tiles.forEach((tile, i) => {
-        const r = tile.getBoundingClientRect(), c = cctv[i]; if (!r.width) return;
-        const x = r.left - cr.left, y = H - (r.top - cr.top) - r.height;
-        c.cam.aspect = r.width / r.height; c.cam.updateProjectionMatrix(); c.cam.position.copy(c.p);
-        tmp.copy(c.l); tmp.x += Math.sin(t * .2 + i * 2) * 4; c.cam.lookAt(tmp);
-        renderer.setViewport(x, y, r.width, r.height); renderer.setScissor(x, y, r.width, r.height); renderer.render(scene, c.cam);
-      });
-      renderer.setScissorTest(false);
+    // CCTV: one feed refreshed per frame, all four drawn as quads
+    if (!small() && feeds.length) {
+      const f = feeds[rr], c = cctv[rr]; rr = (rr + 1) % feeds.length;
+      if (live && f.r) { c.cam.position.copy(c.p); tmp.copy(c.l); tmp.x += Math.sin(t * .2 + rr * 2) * 4; c.cam.lookAt(tmp);
+        renderer.setRenderTarget(f.rt); renderer.render(scene, c.cam); renderer.setRenderTarget(null); }
+      renderer.autoClear = false; renderer.render(ovScene, ovCam); renderer.autoClear = true;
     }
+    // adaptive quality: slow GPU -> lower resolution, then freeze CCTV
+    ema = ema * .92 + Math.min(now - (prev || now), 60) * .08; prev = now;
+    if (!small() && ema > 25) { slowT += dt; if (slowT > 1.5) { slowT = 0; ema = 16; if (dprCap > 1) { dprCap = Math.max(1, dprCap - .25); size(); } else live = false; } } else slowT = 0;
     root.classList.add('ready');
     requestAnimationFrame(frame);
   }
