@@ -18,7 +18,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
 html{overflow-x:hidden;overflow-x:clip}
-body{overflow-x:clip;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR",system-ui,sans-serif;font-weight:400;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden;word-break:keep-all}
+body{overflow-x:clip;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR",system-ui,sans-serif;font-weight:400;line-height:1.6;-webkit-font-smoothing:antialiased;word-break:keep-all}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .nw{white-space:nowrap}
@@ -165,17 +165,44 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
   .cgrid{grid-template-columns:minmax(0,1fr);gap:30px}.cgrid>*{min-width:0}.facts strong{white-space:normal;text-align:right}#f .core{padding:22px}.send{align-self:stretch;justify-content:space-between}
   .foot{margin-top:56px;flex-direction:column;gap:4px}
 }
-/* ops: smart factory control demo */
-#auto{display:block;padding:170px clamp(16px,3vw,48px) 170px;background:linear-gradient(transparent 0,var(--bg) 150px,var(--bg) calc(100% - 150px),transparent 100%)}
-.wrap.wide{max-width:1480px}
-.ops-head{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:40px 80px;align-items:end;margin-bottom:46px}
-.ops-head .facts{margin-top:0}
-.ops{position:relative;height:min(84vh,860px);min-height:620px;border-radius:26px;overflow:hidden;background:#0a1a33 url(assets/dash.jpg) center/cover;box-shadow:inset 0 0 0 1px rgba(110,160,255,.22),0 50px 120px -50px rgba(0,0,0,.9);font-size:12.5px;color:#d9e5f7}
-.ops.ready{background:#0a1a33}
+/* build sections: 설계 → 뼈대 → 디자인 → 완성 */
+section.build{display:block;padding:0;height:520vh;min-height:0}
+.b-stick{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden}
+.b-screen{position:absolute;inset:0;opacity:0;pointer-events:none;background:#0b2a5c;will-change:opacity}
+.b-screen.live{pointer-events:auto}
+.web-st{--py:0px}
+.wl{position:absolute;inset:0;overflow:hidden}
+.wl img{display:block;width:100%;height:auto;transform:translateY(var(--py));will-change:transform}
+.wl-bp{background:#0b2a5c}
+.wl-bp img{clip-path:inset(0 0 var(--draw,100%) 0)}
+.wl-g{clip-path:inset(0 var(--g,100%) 0 0)}
+.wl-c{clip-path:inset(0 var(--c,100%) 0 0)}
+.scan{position:absolute;top:0;bottom:0;left:var(--sx,-10%);width:2px;background:#9fd0ff;box-shadow:0 0 18px 4px rgba(120,190,255,.7),0 0 60px 10px rgba(80,150,255,.35);opacity:var(--so,0);pointer-events:none}
+.b-cap{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(700px,48vw);z-index:6;padding:18px 22px 16px;border-radius:20px;background:rgba(8,15,30,.8);box-shadow:inset 0 0 0 1px var(--line),0 30px 70px -30px rgba(0,0,0,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);opacity:0;pointer-events:none}
+.b-cap.live{pointer-events:auto}
+.b-cap .eyebrow{margin-bottom:10px;padding:4px 11px}
+.b-cap h2{font-size:clamp(22px,2.1vw,30px);line-height:1.2}
+.b-steps{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px;counter-reset:st}
+.b-steps li{counter-increment:st;font-size:13px;color:var(--dim);padding-top:9px;position:relative;transition:color .4s}
+.b-steps li::before{content:"0" counter(st) " ";font-family:"IBM Plex Mono",monospace;font-size:11px;color:inherit}
+.b-steps li::after{content:"";position:absolute;left:0;top:0;height:2px;width:100%;background:linear-gradient(90deg,var(--amber) calc(var(--f,0)*100%),rgba(255,255,255,.12) 0)}
+.b-steps li.on{color:var(--ink)}.b-steps li.past{color:var(--mute)}
+.b-desc{margin-top:10px;font-size:14.5px;color:#c3cddd;min-height:1.6em}
+.b-meta{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mute)}
+.b-meta .work{margin-top:0;font-size:13px}
+.ops{position:absolute;inset:0;overflow:hidden;background:#0a1a33;font-size:12.5px;color:#d9e5f7}
+.ops.nogl{background:#0a1a33 url(assets/dash.jpg) center/cover}
 #opsc{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
 #opsc.grab{cursor:grabbing!important}
 .ops.nogl #opsc{display:none}
 .ops::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 55%,transparent 55%,rgba(4,10,24,.55) 100%),linear-gradient(rgba(4,10,24,.5),transparent 14%)}
+.ops .hp,.ops .hud-top,.ops .tags{transition:opacity .6s var(--ease)}
+.ops[data-st="1"] .hp,.ops[data-st="1"] .tags,.ops[data-st="1"] .alarm{opacity:0}
+.ops[data-st="2"] .tags,.ops[data-st="2"] .alarm{opacity:0}
+.ops[data-st="2"] .pn{background:transparent;box-shadow:inset 0 0 0 1px rgba(110,175,255,.45)}
+.ops[data-st="2"] .pn>*:not(h4){opacity:0}
+.ops[data-st="2"] .pn h4{background:none}
+.pn>*{transition:opacity .6s var(--ease)}
 .tags{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
 .tag{opacity:0;position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:6px;white-space:nowrap;font-size:11.5px;background:rgba(8,20,44,.86);box-shadow:inset 0 0 0 1px rgba(110,175,255,.55),0 6px 18px -6px rgba(0,0,0,.6);transition:opacity .4s}
 .tag::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:22px;background:linear-gradient(rgba(110,175,255,.8),transparent)}
@@ -233,20 +260,20 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
 .demo{text-shadow:0 1px 4px #000;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;font-size:10px;color:#8fb3e6;letter-spacing:.08em;text-transform:none;white-space:nowrap;pointer-events:none}
 @media (max-width:1180px){.hp{width:250px}.hp .hide-t{display:none}}
 @media (max-width:900px){
-  #auto{padding:76px 14px 60px;background:var(--bg)}
-  .ops-head{grid-template-columns:minmax(0,1fr);gap:22px;margin-bottom:26px;padding:0 8px}
-  .ops{height:auto;min-height:0;display:flex;flex-direction:column;border-radius:20px;font-size:12px}
+  section.build{height:380vh;padding:0;border-top:0}
+  .web-st .wl{top:70px}
+  .ops{top:66px}
   .ops::after{display:none}
-  #opsc{position:relative;inset:auto;height:auto;aspect-ratio:1/1.05}
-  .tags{bottom:auto;height:0;overflow:visible}
   .tag{font-size:10.5px;padding:3px 7px}.tag span{font-size:10px}.tag.sub,.tag:not(.al):not(.sel){display:none}
   .hud-top h3{font-size:15px;padding:9px 34px 10px;clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,18px 100%)}
   .hud-top::before,.hud-top .hl,.hud-top .hr{display:none}
   .alarm{top:52px;font-size:11.5px;padding:6px 12px 6px 7px}
-  .hp{position:static;width:auto;padding:12px 12px 0;gap:12px}
-  .hr-p{padding-bottom:12px}
-  .hide-m{display:none}
-  .demo{position:static;transform:none;text-align:center;padding:0 12px 14px;white-space:normal}
+  .hp,.hide-m{display:none}
+  .b-cap{left:0;right:0;bottom:0;width:auto;transform:none;border-radius:22px 22px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(8,15,30,.94)}
+  .b-cap h2{font-size:22px}
+  .b-steps li{font-size:12px}
+  .b-desc{font-size:13.5px}
+  .b-meta{font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){.rv{transition:none;opacity:1;transform:none}html{scroll-behavior:auto}.hint i{animation:none}}
 </style>
@@ -291,38 +318,28 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
   </div>
 </section>
 
-<section id="web" data-cam="1">
-  <div class="copy">
-    <span class="eyebrow mono rv">01 · Website</span>
-    <h2 class="rv d1">3일 안에 시안을<br>받아 보는 <em>홈페이지</em></h2>
-    <figure class="shot  rv d2"><img src="assets/web1.jpg" alt="SM KOREA 홈페이지 화면" loading="lazy"></figure>
-    <p class="lead rv d2">소개, 서비스, 오시는 길, 문의 버튼까지 한 페이지에 담습니다. 모바일 화면과 한/영 전환도 함께 만듭니다.</p>
-    <div class="facts rv d3">
-      <div><span>원페이지 홈페이지</span><strong>49만원부터</strong></div>
-      <div><span>5페이지 이상</span><strong>99만원부터</strong></div>
-      <div><span>초안 전달</span><strong>3일 이내</strong></div>
+<section id="web" class="build" data-cam="1" data-build="web">
+  <div class="b-stick">
+    <div class="b-screen web-st">
+      <div class="wl wl-bp"><img src="assets/web_bp.jpg" alt="" loading="lazy" decoding="async"></div>
+      <div class="wl wl-g"><img src="assets/web_g.jpg" alt="" loading="lazy" decoding="async"></div>
+      <div class="wl wl-c"><img src="assets/web_c.jpg" alt="SM KOREA 홈페이지 화면" loading="lazy" decoding="async"></div>
+      <i class="scan"></i>
     </div>
-    <a class="work rv d4" href="https://kimdoyeop1.github.io/smkorea-homepage/" target="_blank" rel="noopener">모니터 속 작업물: SM KOREA 홈페이지 <span>→</span></a>
+    <div class="b-cap">
+      <span class="eyebrow mono">01 · Website</span>
+      <h2>3일 안에 시안을 받아 보는 <em>홈페이지</em></h2>
+      <ol class="b-steps"><li>설계</li><li>뼈대</li><li>디자인</li><li>완성</li></ol>
+      <p class="b-desc" data-d="화면 구조를 선으로 먼저 잡습니다|내용이 들어갈 자리를 블록으로 배치합니다|색, 사진, 글꼴을 입힙니다|모바일까지 맞춰 실제로 돌아가는 사이트로 납품합니다">화면 구조를 선으로 먼저 잡습니다</p>
+      <div class="b-meta"><span>원페이지 49만원부터 · 초안 3일 이내</span><a class="work" href="https://kimdoyeop1.github.io/smkorea-homepage/" target="_blank" rel="noopener">실제 작업물: SM KOREA <span>→</span></a></div>
+    </div>
   </div>
 </section>
 
-<section id="auto" data-cam="2">
-  <div class="wrap wide">
-    <div class="ops-head">
-      <div>
-        <span class="eyebrow mono rv">02 · Automation</span>
-        <h2 class="rv d1">흩어진 현황을<br><em>관제 화면 하나</em>로</h2>
-        <p class="lead rv d2">설비 상태, 경보, 출입, 점검 기록을 자동으로 모아 한 화면에서 보이게 만듭니다. 엑셀로 옮겨 적던 현황과 매일 쓰던 보고서도 자동으로 정리합니다.</p>
-      </div>
-      <div>
-        <div class="facts rv d3">
-          <div><span>업무 자동화</span><strong>30만원부터</strong></div>
-          <div><span>PPT·문서 당일 제작</span><strong>2만원부터</strong></div>
-        </div>
-        <a class="work rv d4" href="https://develop-korea-tech.github.io/twinpro-demo/" target="_blank" rel="noopener">실제 작업물: TWIN PRO 운영 모니터링 <span>→</span></a>
-      </div>
-    </div>
-    <div class="ops rv d2" id="ops">
+<section id="auto" class="build" data-cam="2" data-build="auto">
+  <div class="b-stick">
+    <div class="b-screen auto-st">
+<div class="ops" id="ops">
       <canvas id="opsc" aria-label="스마트 공장 3D 관제 데모 화면"></canvas>
       <div class="tags" id="tags" aria-hidden="true"></div>
       <div class="hud-top"><span class="mono hl">ROUTINE ENGINE · DEMO</span><h3>스마트 공장 통합 관제</h3><span class="mono hr" id="clk"></span></div>
@@ -345,7 +362,15 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
           <table class="lg"><thead><tr><th>시각</th><th>구역</th><th>항목</th><th>결과</th></tr></thead><tbody id="log"></tbody></table>
         </div>
       </aside>
-      <p class="demo mono">데모 화면 · 수치는 예시입니다 · 드래그로 돌려 보고 탱크를 눌러 보세요</p>
+      
+    </div>
+    </div>
+    <div class="b-cap">
+      <span class="eyebrow mono">02 · Automation</span>
+      <h2>흩어진 현황을 <em>관제 화면 하나</em>로</h2>
+      <ol class="b-steps"><li>설계</li><li>뼈대</li><li>디자인</li><li>완성</li></ol>
+      <p class="b-desc" data-d="흩어진 엑셀과 기록에서 필요한 항목을 설계합니다|데이터를 모아 화면의 뼈대를 세웁니다|한눈에 보이는 관제 화면으로 다듬습니다|실시간으로 갱신되고 경보까지 울립니다">흩어진 엑셀과 기록에서 필요한 항목을 설계합니다</p>
+      <div class="b-meta"><span>업무 자동화 30만원부터 · 데모 화면, 수치는 예시</span><a class="work" href="https://develop-korea-tech.github.io/twinpro-demo/" target="_blank" rel="noopener">실제 작업물: TWIN PRO <span>→</span></a></div>
     </div>
   </div>
 </section>
@@ -465,6 +490,38 @@ h1 em,h2 em{font-style:normal;color:var(--amber2)}
 // videos in the page load only when they come on screen (hidden ones never load)
 const vo=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){if(!v.src)v.src=v.dataset.src;v.play().catch(()=>{})}else if(v.src)v.pause()}),{rootMargin:'200px'});
 document.querySelectorAll('video[data-src]').forEach(v=>vo.observe(v));
+// build sections: scroll drives 설계 → 뼈대 → 디자인 → 완성
+(()=>{
+  const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}, cl=x=>Math.min(1,Math.max(0,x)), narrow=()=>innerWidth<900;
+  const items=[...document.querySelectorAll('section.build')].map(s=>{const d=s.querySelector('.b-desc');return{s,id:s.dataset.build,scr:s.querySelector('.b-screen'),cap:s.querySelector('.b-cap'),lis:[...s.querySelectorAll('.b-steps li')],desc:d,dd:d.dataset.d.split('|'),last:-1,img:s.querySelector('.wl-c img')}});
+  window.__fill=null;window.__opsBuild=0;window.__opsActive=false;
+  function web(it,b){
+    const sc=it.scr,g=cl(b-1),c=cl(b-2),sx=b<2?g:c;
+    sc.style.setProperty('--draw',(100-cl(b)*100)+'%');sc.style.setProperty('--g',(100-g*100)+'%');sc.style.setProperty('--c',(100-c*100)+'%');
+    sc.style.setProperty('--sx',(sx*100)+'%');sc.style.setProperty('--so',b>1&&b<3&&sx>0&&sx<1?1:0);
+    const ih=it.img.offsetHeight||sc.offsetWidth*3333/1600,vh=sc.offsetHeight-(narrow()?70:0);
+    sc.style.setProperty('--py',(-Math.max(0,ih-vh)*ss(0,1,cl(b-3)))+'px');
+  }
+  function update(){
+    let fill=null,hold=false;
+    for(const it of items){
+      const r=it.s.getBoundingClientRect(),p=cl(-r.top/(r.height-innerHeight));
+      if(!(r.top<innerHeight&&r.bottom>0)){if(it.id==='auto'&&window.__opsActive){window.__opsActive=false;dispatchEvent(new Event('opsactive'))}continue}
+      const n=narrow(),op=n?1:ss(.08,.14,p)*(1-ss(.87,.93,p)),b=n?cl((p-.03)/.9)*4:cl((p-.15)/.71)*4;
+      it.scr.style.opacity=op;it.cap.style.opacity=n?1:ss(.1,.16,p)*(1-ss(.86,.92,p));
+      it.scr.classList.toggle('live',op>.9);it.cap.classList.toggle('live',n||op>.5);
+      if(op>.995)hold=true;
+      if(!n){const k=ss(0,.13,p)*(1-ss(.88,1,p));if(k>0)fill={id:it.id,k}}
+      const st=Math.min(3,Math.floor(b));
+      it.lis.forEach((li,i)=>{li.style.setProperty('--f',cl(b-i));li.classList.toggle('on',i===st);li.classList.toggle('past',i<st)});
+      if(st!==it.last){it.last=st;it.desc.textContent=it.dd[st]}
+      if(it.id==='web')web(it,b);
+      else{window.__opsBuild=b;const act=op>.001;if(act!==window.__opsActive){window.__opsActive=act;dispatchEvent(new Event('opsactive'))}}
+    }
+    window.__fill=fill;window.__officeHold=hold;
+  }
+  addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+})();
 // reveal + nav + copy (works without WebGL)
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 document.querySelectorAll('.rv').forEach(el=>io.observe(el));
@@ -609,17 +666,15 @@ if (renderer) {
   // monitor (website)
   const mon = new THREE.Group(); mon.position.set(0, 0, -.4);
   const monBody = box(.87, .41, .024, .008, M.dark); monBody.position.y = .37; mon.add(monBody);
-  const web1 = tex('web1.jpg'), web2 = tex('web2.jpg');
+  const web1 = tex('web1.jpg');
   const sMon = screen(.835, .3745, web1, 0x8fb4ff); sMon.position.set(0, .372, .0125); mon.add(sMon);
   let pageTex = null;
-  Promise.all(['web1.jpg', 'web2.jpg'].map(n => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = 'assets/' + n; }))).then(([a, b]) => {
-    if (!a || !b) return;
-    const c = document.createElement('canvas'); c.width = a.width; c.height = a.height + b.height;
-    const x = c.getContext('2d'); x.drawImage(a, 0, 0); x.drawImage(b, 0, a.height);
-    pageTex = new THREE.CanvasTexture(c); pageTex.colorSpace = THREE.SRGBColorSpace; pageTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    pageTex.repeat.set(1, a.height / c.height); pageTex.offset.set(0, 1 - a.height / c.height);
+  // the same finished page the 홈페이지 build section ends with
+  loader.load('assets/web_c.jpg', t => {
+    pageTex = t; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const ry = (t.image.width / (.835 / .3745)) / t.image.height; t.repeat.set(1, ry); t.offset.set(0, 1 - ry);
     sMon.userData.mat.map = pageTex; sMon.userData.mat.needsUpdate = true;
-  });
+  }, undefined, () => { });
   const neck = box(.05, .2, .03, .006, M.dark); neck.position.set(0, .1, -.03); mon.add(neck);
   const foot = box(.28, .012, .19, .005, M.dark); foot.position.set(0, .006, -.02); mon.add(foot);
   scene.add(mon); tag(mon, 'web');
@@ -632,7 +687,7 @@ if (renderer) {
   const lid = new THREE.Group(); lid.position.set(0, .014, -.12); lid.rotation.x = -.3;
   const lidBody = box(.36, .235, .008, .004, M.alu); lidBody.position.y = .1175; lid.add(lidBody);
   const lidGlass = new THREE.Mesh(new THREE.PlaneGeometry(.35, .225), M.glass); lidGlass.position.set(0, .1175, .0042); lid.add(lidGlass);
-  const sLap = screen(.336, .21, tex('dash.jpg'), 0x9db7ff); sLap.position.set(0, .12, .0046); lid.add(sLap);
+  const sLap = screen(.336, .21, tex('dash2.jpg'), 0x9db7ff); sLap.position.set(0, .12, .0046); lid.add(sLap);
   lap.add(lid); scene.add(lap); tag(lap, 'auto');
 
   // tablet (3D / video)
@@ -865,7 +920,7 @@ if (renderer) {
   function path() {
     if (small()) { want.p.copy(K[0].p); want.t.copy(K[0].t); want.s = 0; want.e = K[0].e; focus = null; return; }
     const vc = scrollY + innerHeight / 2, n = Math.min(secs.length, K.length);
-    const cen = j => j === 0 ? innerHeight / 2 : secs[j].offsetTop + Math.min(secs[j].offsetHeight, innerHeight * 1.4) / 2;
+    const cen = j => j === 0 ? innerHeight / 2 : secs[j].classList.contains('build') ? secs[j].offsetTop + secs[j].offsetHeight - innerHeight / 2 : secs[j].offsetTop + Math.min(secs[j].offsetHeight, innerHeight * 1.4) / 2;
     let i = 0; for (let j = 0; j < n; j++) if (cen(j) <= vc) i = j;
     const a = K[i], b = K[Math.min(i + 1, n - 1)];
     const u = i >= n - 1 ? 0 : ss(.18, .82, (vc - cen(i)) / (cen(i + 1) - cen(i)));
@@ -873,7 +928,16 @@ if (renderer) {
     posCurve.getPoint(g, want.p); tgtCurve.getPoint(g, want.t);
     want.s = a.s + (b.s - a.s) * u; want.e = a.e + (b.e - a.e) * u;
     focus = null; camPos = i + u;
+    // build sections: dolly straight into the device until its screen fills the view
+    const f = window.__fill;
+    if (f && f.k > 0) {
+      const scr = f.id === 'web' ? sMon : sLap, prm = scr.geometry.parameters;
+      scr.getWorldPosition(fp); scr.getWorldQuaternion(fq); fn.set(0, 0, 1).applyQuaternion(fq);
+      const th = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), d = Math.min(prm.height / 2 / th, prm.width / 2 / (th * camera.aspect)) * .96;
+      fk = f.k; want.p.lerp(fp.clone().addScaledVector(fn, d), fk); want.t.lerp(fp, fk); want.s *= 1 - fk;
+    } else fk = 0;
   }
+  const fp = new THREE.Vector3(), fn = new THREE.Vector3(), fq = new THREE.Quaternion(); let fk = 0;
 
   // ---------- quality ----------
   let dprCap = small() ? 1.25 : 1.5;
@@ -916,14 +980,15 @@ if (renderer) {
   // ---------- loop ----------
   const clock = new THREE.Clock(); const look = new THREE.Vector3(); let shown = false, running = true;
   document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { clock.getDelta(); requestAnimationFrame(frame); } });
-  let ema = 16, prevT = 0, slowT = 0, lastScroll = 0, lastDraw = 0;
+  let ema = 16, prevT = 0, slowT = 0, lastScroll = 0, lastDraw = 0, heldFor = 0;
   addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
   addEventListener('pointermove', () => { lastScroll = performance.now(); }, { passive: true });
   function frame(now = performance.now()) {
     if (!running) return;
     if (now - lastScroll > 1200 && now - lastDraw < 31) { requestAnimationFrame(frame); return; }
     lastDraw = now;
-    if (window.__officeHold && shown) { if (!vid.paused) vid.pause(); clock.getDelta(); setTimeout(() => requestAnimationFrame(frame), 200); return; }
+    heldFor = window.__officeHold ? heldFor + 1 : 0; // keep drawing ~0.5s so the camera reaches the screen before pausing
+    if (heldFor > 30 && shown) { if (!vid.paused) vid.pause(); clock.getDelta(); setTimeout(() => requestAnimationFrame(frame), 200); return; }
     if (small() && shown && scrollY > innerHeight * 1.05) { if (!vid.paused) vid.pause(); clock.getDelta(); setTimeout(() => requestAnimationFrame(frame), 250); return; }
     const wantVid = !small() && camPos > 2.4 && camPos < 4.6;
     if (wantVid && vid.paused) tryPlay(); else if (!wantVid && !vid.paused) vid.pause();
@@ -934,7 +999,7 @@ if (renderer) {
     const narrow = camera.aspect < 1;
     camera.position.copy(cur.p);
     if (narrow) { camera.position.sub(cur.t).multiplyScalar(1.25).add(cur.t); camera.position.y += .04; }
-    camera.position.x += ptrS.x * .03; camera.position.y += ptrS.y * .018;
+    camera.position.x += ptrS.x * .03 * (1 - fk); camera.position.y += ptrS.y * .018 * (1 - fk);
     look.copy(cur.t); camera.lookAt(look);
     const W = innerWidth, H = innerHeight;
     if (narrow) camera.setViewOffset(W, H, 0, H * .17, W, H);
@@ -960,7 +1025,7 @@ if (renderer) {
       s.userData.mat.color.setScalar(.93);
     }
     if (pageTex) { // hold at top 4s, scroll down 2.6s, hold 4s, scroll back up
-      const cyc = t % 13.2, span = 1 - pageTex.repeat.y;
+      const cyc = t % 13.2, span = Math.min(1 - pageTex.repeat.y, pageTex.repeat.y * 1.3);
       const d = cyc < 4 ? 0 : cyc < 6.6 ? ss(0, 1, (cyc - 4) / 2.6) : cyc < 10.6 ? 1 : 1 - ss(0, 1, (cyc - 10.6) / 2.6);
       pageTex.offset.y = span * (1 - d);
     }
@@ -989,11 +1054,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------- 스마트 공장 통합 관제 데모 (자동화 섹션) ----------
 const root = document.getElementById('ops');
-const sec = document.getElementById('auto');
 if (root) {
-  // the office scene behind this section pauses while the section fully covers the screen
-  const hold = () => { const r = sec.getBoundingClientRect(); window.__officeHold = r.top < innerHeight * .3 && r.bottom > innerHeight * .7; };
-  addEventListener('scroll', hold, { passive: true }); hold();
   // build the 3D plant only when the section gets near, so the page itself opens fast
   const io = new IntersectionObserver(es => { if (!es[0].isIntersecting) return; io.disconnect();
     try { boot(); } catch (e) { console.warn('ops', e); root.classList.add('nogl'); } }, { rootMargin: '900px 0px' });
@@ -1112,6 +1173,33 @@ function boot() {
     tree: std(0x4f7d4f, .85, 0, { flatShading: true }), glass: std(0x6f9bd6, .1, .6),
   };
 
+  // ---------- build stages: 설계(홀로그램) → 뼈대(회색) → 디자인(실재질) → 완성(작동) ----------
+  const U = { rise: { value: 0 } }, SET = { H: { lo: { value: -1e4 }, hi: { value: 1e4 } }, C: { lo: { value: -1e4 }, hi: { value: 1e4 } }, R: { lo: { value: -1e4 }, hi: { value: 1e4 } } };
+  const RISE = 'vec4 bwp=modelMatrix*vec4(position,1.);vBW=bwp.xyz;float bd=length(bwp.xz)/80.;transformed.y*=max(clamp((uRise*1.45-bd)*3.,0.,1.),.003);';
+  function patch(mat, set) {
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uRise = U.rise; sh.uniforms.uLo = set.lo; sh.uniforms.uHi = set.hi;
+      sh.vertexShader = 'uniform float uRise;\nvarying vec3 vBW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + RISE);
+      sh.fragmentShader = 'uniform float uLo,uHi;\nvarying vec3 vBW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\nif(vBW.x<uLo||vBW.x>uHi)discard;');
+    };
+    return mat;
+  }
+  const holoMat = new THREE.ShaderMaterial({
+    uniforms: { uRise: U.rise, uLo: SET.H.lo, uHi: SET.H.hi }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: 'uniform float uRise;varying vec3 vBW;varying vec3 vN;varying vec3 vV;void main(){vec3 transformed=position;' + RISE.replace('vBW=bwp.xyz;', '') + 'vec4 wp=modelMatrix*vec4(transformed,1.);vBW=wp.xyz;vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-wp.xyz);gl_Position=projectionMatrix*viewMatrix*wp;}',
+    fragmentShader: 'uniform float uLo,uHi;varying vec3 vBW;varying vec3 vN;varying vec3 vV;void main(){if(vBW.x<uLo||vBW.x>uHi)discard;float r=1.-abs(dot(normalize(vN),vV));float a=pow(r,2.)*.85+.05;float s=step(.92,fract(vBW.y*.8))*.25;gl_FragColor=vec4(vec3(.32,.66,1.)*(a+s),1.);}',
+  });
+  const clayMat = patch(std(0xc9ced6, .85, 0), SET.C);
+  Object.values(M).forEach(m => patch(m, SET.R));
+  const sets = { H: [], C: [], R: [] };
+  // every real mesh gets a grey and a hologram twin sharing its geometry
+  function triple(mesh, castShadow = true) {
+    mesh.castShadow = castShadow; mesh.receiveShadow = true; sets.R.push(mesh);
+    const c = new THREE.Mesh(mesh.geometry, clayMat), h = new THREE.Mesh(mesh.geometry, holoMat);
+    for (const m of [c, h]) { m.position.copy(mesh.position); m.quaternion.copy(mesh.quaternion); m.scale.copy(mesh.scale); m.userData = mesh.userData; mesh.parent.add(m); }
+    c.castShadow = castShadow; c.receiveShadow = true; sets.C.push(c); sets.H.push(h);
+  }
+
   // ---------- static geometry, merged per material ----------
   const bins = new Map();
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -1190,7 +1278,12 @@ function boot() {
 
   // ---------- site ----------
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), std(0xffffff, .95, 0, { map: groundTex }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  ground.geometry.rotateX(-Math.PI / 2); ground.receiveShadow = true; scene.add(ground); patch(ground.material, SET.R); sets.R.push(ground);
+  const gC = new THREE.Mesh(ground.geometry, patch(std(0x8f99a6, .95, 0), SET.C)); gC.receiveShadow = true; scene.add(gC); sets.C.push(gC);
+  const bpTex = cvs(1024, 683, g => { g.fillStyle = '#0c2a58'; g.fillRect(0, 0, 1024, 683); g.strokeStyle = 'rgba(140,200,255,.18)'; g.lineWidth = 1; for (let i = 0; i <= 1024; i += 17) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 683); g.stroke(); } for (let i = 0; i <= 683; i += 17) { g.beginPath(); g.moveTo(0, i); g.lineTo(1024, i); g.stroke(); }
+    g.strokeStyle = 'rgba(170,215,255,.55)'; g.lineWidth = 2; const sx = 1024 / 120; ROADZ.forEach(z => [z - 2.2, z + 2.2].forEach(e => { g.beginPath(); g.moveTo(4 * sx, (e + 40) * sx); g.lineTo(116 * sx, (e + 40) * sx); g.stroke(); })); ROADX.forEach(x => [x - 2.2, x + 2.2].forEach(e => { g.beginPath(); g.moveTo((e + 60) * sx, 4 * sx); g.lineTo((e + 60) * sx, 76 * sx); g.stroke(); })); g.strokeRect(4 * sx, 4 * sx, 112 * sx, 72 * sx); });
+  bpTex.wrapS = bpTex.wrapT = THREE.ClampToEdgeWrapping;
+  const gH = new THREE.Mesh(ground.geometry, patch(new THREE.MeshBasicMaterial({ map: bpTex }), SET.H)); scene.add(gH); sets.H.push(gH);
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshBasicMaterial({ map: gridTex }));
   outer.rotation.x = -Math.PI / 2; outer.position.y = -.08; scene.add(outer);
 
@@ -1232,7 +1325,7 @@ function boot() {
   add(box(4, 3, 3, .3), M.win, -4.5, 1.5, 31); add(box(4.6, .3, 3.6), M.roofB, -4.5, 3.15, 31);
   add(box(5, .18, .18), M.yellow, 1.5, 1.1, 28.6);
   for (const s of [-1, 1]) add(box(.5, 1.4, .5), M.concrete, 1.5 + s * 4.6, .7, 28.6);
-  for (const [mat, ms] of bins) { const g = mergeGeometries(ms, false); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  for (const [mat, ms] of bins) { const g = mergeGeometries(ms, false); const m = new THREE.Mesh(g, mat); scene.add(m); triple(m); }
 
   // trees and parked cars (instanced)
   const treePos = [];
@@ -1265,15 +1358,16 @@ function boot() {
   const pick = [];
   EQ.forEach(e => {
     const g = new THREE.Group(); g.position.set(e.x, 0, e.z);
-    const mat = M.metal.clone(); e.mat = mat; const r = 4, h = 8.4;
+    const mat = M.metal.clone(); mat.onBeforeCompile = M.metal.onBeforeCompile; e.mat = mat; const r = 4, h = 8.4;
     const body = new THREE.Mesh(cylG(r, r, h, 48), mat); body.position.y = h / 2; g.add(body);
     const th = .45, R = r / Math.sin(th);
     const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 8, 0, Math.PI * 2, 0, th), mat); dome.position.y = h - R * Math.cos(th); g.add(dome);
     const band = new THREE.Mesh(cylG(r * 1.006, r * 1.006, .6, 48), M.blue); band.position.y = h * .7; g.add(band);
-    const rail = new THREE.Mesh(new THREE.TorusGeometry(r * .95, .06, 4, 48), M.yellow); rail.rotation.x = Math.PI / 2; rail.position.y = h + .3; g.add(rail);
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(r * .95, .06, 4, 48), M.yellow); rail.geometry.rotateX(Math.PI / 2); rail.position.y = h + .3; g.add(rail);
     for (let i = 0; i < 9; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(.9, .08, .5), M.steel); const a = -.4 + i * .17; st.position.set(Math.cos(a) * (r + .35), .6 + i * .9, Math.sin(a) * (r + .35)); st.rotation.y = -a; g.add(st); }
     g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.userData.eq = e; } });
     pick.push(body, dome); e.top = new THREE.Vector3(e.x, h + 1.2, e.z); scene.add(g);
+    [...g.children].forEach(m => { patch(m.material, SET.R); triple(m); });
     const ring = new THREE.Mesh(new THREE.RingGeometry(.92, 1, 64), new THREE.MeshBasicMaterial({ color: 0x5ab0ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(e.x, .12, e.z); scene.add(ring); e.ring = ring;
   });
@@ -1326,6 +1420,8 @@ function boot() {
   const pulse = new THREE.Mesh(new THREE.RingGeometry(.8, 1, 64), new THREE.MeshBasicMaterial({ color: 0xff4a3d, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   pulse.rotation.x = -Math.PI / 2; pulse.position.set(EQ[1].x, .15, EQ[1].z); scene.add(pulse);
 
+  const sweep = new THREE.Mesh(new THREE.PlaneGeometry(76, 26), new THREE.MeshBasicMaterial({ map: cvs(8, 128, g => { const gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(150,210,255,.9)'); gr.addColorStop(.12, 'rgba(110,180,255,.35)'); gr.addColorStop(1, 'rgba(80,150,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  sweep.rotation.y = Math.PI / 2; sweep.position.y = 13; sweep.visible = false; scene.add(sweep);
   // steam plumes
   const puffs = [];
   [...towers.map(p => [p, 3.2, 1.6]), ...plumes.map(p => [p, 1, .7])].forEach(([p, w, k]) => {
@@ -1348,7 +1444,7 @@ function boot() {
   let lastUser = -1e9, focus = null;
   const baseDist = () => { const a = camera.aspect; return a < 1 ? 178 : a < 1.4 ? 200 : 182; };
   let drag = null;
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; drag = { x: e.clientX, y: e.clientY, m: 0 }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || stage < 4) return; drag = { x: e.clientX, y: e.clientY, m: 0 }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
       want.yaw -= dx * .005; want.el = Math.min(1.25, Math.max(.42, want.el + dy * .004)); lastUser = performance.now(); canvas.classList.add('grab'); return; }
@@ -1361,7 +1457,7 @@ function boot() {
   let hoverEq = null;
   let hoverT = 0;
   function hover(e) { const n = performance.now(); if (n - hoverT < 70) return; hoverT = n; hoverEq = hit(e); canvas.style.cursor = hoverEq ? 'pointer' : 'grab'; }
-  function click(e) { const q = hit(e); select(q && q !== focus ? q : null); }
+  function click(e) { if (stage < 4) return; const q = hit(e); select(q && q !== focus ? q : null); }
   function select(e) {
     focus = e; root.querySelectorAll('#eq li').forEach(li => li.classList.toggle('sel', !!e && li.dataset.id === e.id));
     if (e) { want.tgt.set(e.x, 3, e.z); want.dist = baseDist() * .42; } else { want.tgt.set(2, 0, 5); want.dist = baseDist(); }
@@ -1416,7 +1512,7 @@ function boot() {
   function tickClock() { const d = new Date(); clk.textContent = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; root.querySelectorAll('.cam i').forEach(i => i.dataset.t = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`); }
   let tick = 0;
   setInterval(() => {
-    if (!visible) return; tick++; tickClock();
+    if (!visible || stage < 4) return; tick++; tickClock();
     alarm = (tick % 24) >= 6 && (tick % 24) < 15; if (tick % 2 === 0) updEq();
     if (tick % 7 === 0) logRow(new Date(), true);
     if (tick % 3 === 0) layoutFeeds();
@@ -1450,10 +1546,12 @@ function boot() {
     camera.aspect = W / H; camera.updateProjectionMatrix(); if (!focus) want.dist = baseDist(); drawSpark(); layoutFeeds();
   }
   new ResizeObserver(size).observe(canvas); size(); st.dist = want.dist;
-  let visible = false;
+  let visible = false, inView = false, stage = 0, lastSets = '';
   let loopOn = false;
   const start = () => { if (loopOn || !visible || document.hidden) return; loopOn = true; prev = 0; clock.getDelta(); requestAnimationFrame(frame); };
-  new IntersectionObserver(es => { visible = es[0].isIntersecting; start(); }, { rootMargin: '120px' }).observe(root);
+  const vis = () => { visible = inView && window.__opsActive; start(); };
+  new IntersectionObserver(es => { inView = es[0].isIntersecting; vis(); }, { rootMargin: '120px' }).observe(root);
+  addEventListener('opsactive', vis);
   document.addEventListener('visibilitychange', start);
 
   // ---------- loop ----------
@@ -1464,7 +1562,19 @@ function boot() {
     if (small() && now - last < 30) { requestAnimationFrame(frame); return; }
     last = now;
     const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime, k = reduce ? 1 : 1 - Math.exp(-dt * 2.2);
-    if (!focus && now - lastUser > 4000 && !drag) { want.yaw += ((base.yaw + Math.sin(t * .05) * .3) - want.yaw) * k * .3; want.el += (base.el - want.el) * k * .3; }
+    // build progress from the page scroll (0..4)
+    const b = window.__opsBuild || 0, cl = x => Math.min(1, Math.max(0, x)), sm = x => x * x * (3 - 2 * x);
+    U.rise.value = sm(cl(b * 1.05));
+    const s1 = -64 + 128 * sm(cl(b - 1)), s2 = -64 + 128 * sm(cl(b - 2));
+    SET.H.lo.value = s1; SET.C.lo.value = s2; SET.C.hi.value = s1; SET.R.hi.value = s2;
+    const key = [s1 < 63, s1 > -63 && s2 < 63, s2 > -63].join();
+    if (key !== lastSets) { lastSets = key; sets.H.forEach(m => m.visible = s1 < 63); sets.C.forEach(m => m.visible = s1 > -63 && s2 < 63); sets.R.forEach(m => m.visible = s2 > -63); shadowDirty = true; }
+    const sw = b > 1 && b < 2 ? s1 : b > 2 && b < 3 ? s2 : null; sweep.visible = sw !== null && Math.abs(sw) < 62; if (sweep.visible) sweep.position.x = sw;
+    const nst = b < 1 ? 1 : b < 2 ? 2 : b < 3.3 ? 3 : 4; if (nst !== stage) { stage = nst; root.dataset.st = stage; if (stage < 4) { select(null); alarm = false; updEq(); } }
+    const fin = stage === 4; trucks.forEach(t => t.visible = fin); puffs.forEach(p => p.visible = fin); EQ.forEach(e => e.ring.visible = fin); trees.visible = cars.visible = b > 2.85;
+    if (!fin) { want.yaw = base.yaw + (b - 2) * .12; want.el = base.el; want.dist = baseDist() * (1.12 - .03 * b); want.tgt.set(2, 0, 5); }
+    else if (want.dist > baseDist() * 1.01 && !focus) want.dist = baseDist();
+    if (!focus && now - lastUser > 4000 && !drag && fin) { want.yaw += ((base.yaw + Math.sin(t * .05) * .3) - want.yaw) * k * .3; want.el += (base.el - want.el) * k * .3; }
     st.yaw += (want.yaw - st.yaw) * k; st.el += (want.el - st.el) * k; st.dist += (want.dist - st.dist) * k; st.tgt.lerp(want.tgt, k);
     camera.position.set(Math.cos(st.el) * Math.sin(st.yaw), Math.sin(st.el), Math.cos(st.el) * Math.cos(st.yaw)).multiplyScalar(st.dist).add(st.tgt);
     camera.lookAt(st.tgt);
@@ -1479,7 +1589,7 @@ function boot() {
       e.mat.emissive.setHex(al ? 0xff2a1a : 0x2a6bff); e.mat.emissiveIntensity = al ? .25 + .25 * Math.sin(t * 6) : on ? .3 : 0;
       const q = (t * .45 + e.x * .01) % 1; e.ring.scale.setScalar(4.6 + q * 3); e.ring.material.opacity = (1 - q) * (on ? .9 : .45); e.ring.material.color.setHex(al ? 0xff4a3d : 0x5ab0ff);
     });
-    const pq = (t * .6) % 1; pulse.visible = alarm; pulse.scale.setScalar(5 + pq * 12); pulse.material.opacity = (1 - pq) * .9;
+    const pq = (t * .6) % 1; pulse.visible = alarm && fin; pulse.scale.setScalar(5 + pq * 12); pulse.material.opacity = (1 - pq) * .9;
 
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
     if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
@@ -1491,7 +1601,7 @@ function boot() {
     EQ.forEach(e => place(e.top, e.tag)); if (!small()) extraTags.forEach(x => place(x.p, x.el));
 
     // CCTV: one feed refreshed per frame, all four drawn as quads
-    if (!small() && feeds.length) {
+    if (!small() && feeds.length && stage >= 3) {
       const f = feeds[rr], c = cctv[rr]; rr = (rr + 1) % feeds.length;
       if (live && f.r) { c.cam.position.copy(c.p); tmp.copy(c.l); tmp.x += Math.sin(t * .2 + rr * 2) * 4; c.cam.lookAt(tmp);
         renderer.setRenderTarget(f.rt); renderer.render(scene, c.cam); renderer.setRenderTarget(null); }
